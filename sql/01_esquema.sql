@@ -1,9 +1,15 @@
 -- ETICOM · Herramentales: tablas y reglas de acceso. Ejecutar una vez en un proyecto Supabase nuevo.
 -- Solo entran usuarios con sesión cuyo correo esté en la tabla "autorizados".
 
-create table public.autorizados (correo text primary key);
+create table public.autorizados (
+  correo text primary key,
+  nombre text check (char_length(nombre) <= 60),
+  es_admin boolean not null default false
+);
 alter table public.autorizados enable row level security;
 revoke all on public.autorizados from anon, authenticated;
+-- Solo la función "usuarios" (en el servidor) administra esta tabla.
+grant select, insert, update, delete on public.autorizados to service_role;
 
 create schema if not exists privado;
 create function privado.es_autorizado() returns boolean language sql stable security definer set search_path = '' as $$
