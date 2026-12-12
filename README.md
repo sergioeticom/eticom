@@ -1,5 +1,5 @@
-# ETICOM · Seguimiento de herramentales
+# ETICOM · Herramentales
 
-Pedidos de herramentales con responsable, suplente, guía, fecha prometida y alertas.
+Control de herramentales y seguimiento de pedidos, con acceso solo para usuarios autorizados.
 
-**Demostración con datos ficticios.** Instalación: ver [INSTALACION.md](INSTALACION.md).
+Instalación: ver [INSTALACION.md](INSTALACION.md).

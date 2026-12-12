@@ -149,13 +149,12 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="brand"><h1>ETICOM <span>·</span> Herramentales</h1><p>Suajes · Planta México y Monterrey</p></div>
   <div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div>
 </header>
-<p class="notice wrap" style="margin-bottom:8px">Versión de demostración con datos inventados. La página es abierta: no captures información real.</p>
 <nav class="secs" aria-label="Secciones"><div class="wrap" id="secs"></div></nav>
 <section class="soon wrap" id="soon" hidden></section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="flow" id="compFlow"></div>
-  <div class="flow" id="compAl"></div>
+  <div class="csum" id="compAl" style="margin:8px 0 0"></div>
   <div class="bar" style="padding-top:8px">
     <input id="compQ" type="search" placeholder="Buscar folio, cliente, medida, guía…" aria-label="Buscar solicitudes">
     <button class="btn p" id="compNew" style="margin-left:auto">+ Nueva solicitud de cotización</button>
@@ -174,7 +173,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <button class="btn s xbtn" data-exp="cil-xlsx">Excel</button><button class="btn s xbtn" data-exp="cil-pdf">PDF</button>
   </div>
   <div class="scroll"><table class="ctab"><thead id="cilTh"></thead><tbody id="cilTb"></tbody></table></div>
-  <p class="how" style="margin-top:12px">Datos de demostración. La calculadora de distorsión usa esta lista: solo cuenta los cilindros con al menos 1 pieza.</p>
+  <p class="how" style="margin-top:12px">Los datos vienen de tu hoja "Cilindros Magnéticos". La calculadora de distorsión usa esta lista: solo cuenta los cilindros con al menos 1 pieza.</p>
 </section>
 <section class="wrap calc" id="calcSec" hidden>
   <div class="ch"><h2>Calculadora de distorsión · Suajes de flexografía</h2><p>Captura la medida del suaje y te digo en qué cilindros magnéticos sale, cuántas cavidades van al desarrollo, en cuántos dientes y si tienes el cilindro magnético para hacerlo.</p></div>
@@ -190,7 +189,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <details class="how"><summary>Cómo se calcula</summary>
     <p>Se revisan todos los dientes de 64 a 200, los tengas o no, y se marca cuáles tienes en existencia.<br><b>Separación al desarrollo</b> = (dientes × 3.175 mm) ÷ cavidades − medida al desarrollo.<br>
     Verde: separación estándar de 3 a 4.7 mm. Ámbar: separación de 2 a 3 mm o de 4.7 a 5 mm. Gris: fuera de 2 a 5 mm (solo con "Ver todas las opciones").</p>
-    <p>La lista de cilindros es por ahora de demostración. Cuando se capture la sección de Cilindros Magnéticos, la calculadora tomará esos datos.</p>
+    <p>La lista de cilindros viene por ahora de tu hoja "Cilindros Magnéticos". Cuando se capture la sección de Cilindros Magnéticos, la calculadora tomará esos datos.</p>
   </details>
 </section>
 <div id="suajesSec">
@@ -303,15 +302,9 @@ async function makePdf(d){
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(68,72,81);doc.text("Etiquetas y Empaque Flexible · Documento de control interno",M,H-6);doc.text(`Página ${i} de ${n}`,W-M,H-6,{align:"right"})}
   return doc.output("blob");
 }
-/* Cilindros magnéticos DE DEMOSTRACIÓN (inventados). [grupo, dientes, piezas, nota] */
+/* Cilindros magnéticos (de la hoja CILINDROS MAGNETICOS, 11 dic 2026). [grupo, dientes, piezas, nota] */
 const CIL_GRUPOS={"mx10":"México 10\"","mx11":"México 11\"","fa":"FA10 / FA6","mo":"MO","mty":"Monterrey"};
-const CIL=[];
-const addC=(g,str)=>str.split(",").forEach(t=>{const m=t.trim().match(/^(\d+)(?:\((\d+)\))?(.*)$/);if(m)CIL.push([g,+m[1],m[2]!==undefined?+m[2]:1,m[3].trim()])});
-addC("mx10","64,72(2),80,88(2),96,104,112,120");
-addC("mx11","80,96,120");
-[[96,1,1],[120,1,0],[144,1,1]].forEach(([t,q,qc])=>CIL.push(["fa",t,q,"",qc]));
-addC("mo","176,192");
-addC("mty","72,88,96,112");
+const CIL=[]; // se llena desde Supabase después de iniciar sesión
 const PITCH=3.175;
 const nv=id=>parseFloat(String($(id).value).replace(",","."));
 function calc(){
@@ -728,7 +721,8 @@ addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(SECS.some(
 
 /* ---------- Carga ---------- */
 setSec(location.hash.slice(1));
-fetch("data/suajes.json").then(r=>r.json()).then(d=>{
+window.eticomCatalogos().then(({listas:d,cilindros})=>{
+  CIL.length=0;CIL.push(...cilindros);delete $("#cgr").dataset.on;
   d.forEach(c=>{if(c.id==="nilpeter-fa"&&!c.headers.includes("Tipo de cilindro")){const i=c.headers.indexOf("Observaciones");c.headers.splice(i,0,"Tipo de cilindro");c.rows.forEach(r=>r.splice(i,0,""))}});
   d.forEach(c=>c.sec=c.sec||"suajes");ALLCATS=d;const h=location.hash.slice(1);const hc=d.find(c=>c.id===h);
   const s0=hc?hc.sec:SECS.some(x=>x[0]===h)?h:"suajes";CATS=d.filter(c=>c.sec===(CATSECS.has(s0)?s0:"suajes"));setCat(hc?h:CATS[0].id);setSec(s0);
