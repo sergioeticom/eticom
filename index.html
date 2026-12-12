@@ -184,6 +184,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <button class="btn s xbtn" data-exp="cil-xlsx">Excel</button><button class="btn s xbtn" data-exp="cil-pdf">PDF</button>
   </div>
   <div class="scroll"><table class="ctab"><thead id="cilTh"></thead><tbody id="cilTb"></tbody></table></div>
+  <div class="pager" id="cilPager" style="padding-bottom:0"></div>
   <p class="how" style="margin-top:12px">Los datos vienen de tu hoja "Cilindros Magnéticos". La calculadora de distorsión usa esta lista: solo cuenta los cilindros con al menos 1 pieza.</p>
 </section>
 <section class="wrap calc" id="calcSec" hidden>
@@ -491,7 +492,7 @@ async function openSol(id){
   $("#dlgTool").showModal();
 }
 /* ---------- Cilindros magnéticos ---------- */
-let cilOv={},cilG="";
+let cilOv={},cilG="",cilPage=0;
 const cid=(g,t)=>g+"-"+t;
 function cyl(){const base=CIL.map(([g,t,q,nt,qc])=>{const o=cilOv[cid(g,t)];return {id:cid(g,t),g,t,q:o?.q??q,qc:o?.qc??(qc||0),nt:o?.nt??nt,o,created:false,del:!!o?.deleted}});
   const have=new Set(base.map(c=>c.id));
@@ -505,8 +506,10 @@ function renderCil(){
   const q=$("#cilQ").value.trim();
   const list=all.filter(c=>(!cilG||c.g===cilG)&&(!q||String(c.t).startsWith(q)));
   const fa=cilG==="fa";lastCil=list;
+  const pags=Math.max(1,Math.ceil(list.length/PAGE));cilPage=Math.min(cilPage,pags-1);
+  $("#cilPager").innerHTML=`<span>${list.length} registros · página ${cilPage+1} de ${pags}</span><button class="btn s" data-cpg="-1" ${cilPage?"":"disabled"}>Anterior</button><button class="btn s" data-cpg="1" ${cilPage<pags-1?"":"disabled"}>Siguiente</button>`;
   $("#cilTh").innerHTML=`<tr><th>Cilindro</th><th class="c">Dientes</th><th class="c">Piezas</th>${fa?`<th class="c">Regular</th><th class="c">Quick Change</th>`:""}<th>Notas</th></tr>`;
-  $("#cilTb").innerHTML=list.map(c=>`<tr data-cil="${esc(c.id)}"><td>${esc(CIL_GRUPOS[c.g]||c.g)}${c.created?`<span class="new">NUEVO</span>`:""}</td><td class="c"><b>${c.t}</b></td><td class="c">${c.tot>0?c.tot:`<span class="gap out">0</span>`}</td>${fa?`<td class="c">${c.q}</td><td class="c">${c.qc}</td>`:""}<td class="obs">${esc(c.nt)}</td></tr>`).join("")||`<tr><td colspan="${fa?6:4}" style="padding:28px;text-align:center;color:var(--muted)">Sin cilindros con ese filtro.</td></tr>`;
+  $("#cilTb").innerHTML=list.slice(cilPage*PAGE,(cilPage+1)*PAGE).map(c=>`<tr data-cil="${esc(c.id)}"><td>${esc(CIL_GRUPOS[c.g]||c.g)}${c.created?`<span class="new">NUEVO</span>`:""}</td><td class="c"><b>${c.t}</b></td><td class="c">${c.tot>0?c.tot:`<span class="gap out">0</span>`}</td>${fa?`<td class="c">${c.q}</td><td class="c">${c.qc}</td>`:""}<td class="obs">${esc(c.nt)}</td></tr>`).join("")||`<tr><td colspan="${fa?6:4}" style="padding:28px;text-align:center;color:var(--muted)">Sin cilindros con ese filtro.</td></tr>`;
 }
 async function cilSave(id,doc,a,firma){
   cilOv[id]=doc;const mt={t:Date.now(),by:me,firma,a};meta.cilindros=mt;
@@ -726,7 +729,8 @@ document.addEventListener("click",e=>{
   const cf=e.target.closest("[data-cf]");if(cf){compF=cf.dataset.cf;renderComp();return}
   const so=e.target.closest("tr[data-sol]");if(so){openSol(so.dataset.sol);return}
   const xb=e.target.closest("[data-exp]");if(xb){doExport(xb.dataset.exp);return}
-  const cg=e.target.closest("[data-cg]");if(cg){cilG=cg.dataset.cg;renderCil();return}
+  const cp=e.target.closest("[data-cpg]");if(cp){cilPage+=+cp.dataset.cpg;renderCil();return}
+  const cg=e.target.closest("[data-cg]");if(cg){cilPage=0;cilG=cg.dataset.cg;renderCil();return}
   const ct=e.target.closest("tr[data-cil]");if(ct){openCil(ct.dataset.cil);return}
   const sb=e.target.closest("[data-sec]");if(sb){setSec(sb.dataset.sec);return}
   const b=e.target.closest("[data-c]");if(b){setCat(b.dataset.c);return}
@@ -740,7 +744,7 @@ document.addEventListener("click",e=>{
 $("#newBtn").onclick=openNew;
 $("#cilNew").onclick=()=>openCil(null);
 $("#compNew").onclick=openSolNew;$("#compQ").addEventListener("input",renderComp);
-$("#cilQ").addEventListener("input",renderCil);$("#hojaQ").addEventListener("input",renderHoja);
+$("#cilQ").addEventListener("input",()=>{cilPage=0;renderCil()});$("#hojaQ").addEventListener("input",renderHoja);
 
 ["#q","#fs","#ff"].forEach(s=>$(s).addEventListener("input",()=>{page=0;render()}));
 addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(SECS.some(x=>x[0]===id)){if(id!==sec)setSec(id);return}const c=ALLCATS.find(x=>x.id===id);if(c){if(c.sec!==sec){cur=c;setSec(c.sec)}if(cur?.id!==id)setCat(id)}});
