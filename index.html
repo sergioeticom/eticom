@@ -425,7 +425,7 @@ function datosTrazo(r,error){
 }
 async function bajarTrazo(r,error){
   const t=datosTrazo(r,error);if(!t)return;
-  try{verTrazo(await makeTrazo(t),`ETICOM_Trazo_${r.folio||"borrador"}_${t.w}x${t.h}.pdf`)}
+  try{verTrazo(await makeTrazo(t),`ETICOM_Trazo_${r.folio?r.folio+"_":""}${t.w}x${t.h}.pdf`)}
   catch(e){error("No se pudo generar el trazo: "+(e?.message||e))}
 }
 // Envía la solicitud por correo y regresa el resumen de lo que pasó
@@ -465,7 +465,7 @@ async function makeTrazo(t){
   const f=v=>String(Math.round(v*1000)/1000),txt=(s,x,y,o)=>doc.text(String(s),x,y,o);
   doc.setTextColor(0);doc.setDrawColor(0);
   doc.setFont("helvetica","bold");doc.setFontSize(15);txt("ETICOM · Trazo de suaje",15,16);
-  doc.setFont("helvetica","normal");doc.setFontSize(9);txt(`${t.folio||"Borrador"} · ${new Date().toLocaleDateString("es-MX")}`,W-15,16,{align:"right"});
+  doc.setFont("helvetica","normal");doc.setFontSize(9);txt([t.folio,new Date().toLocaleDateString("es-MX")].filter(Boolean).join(" · "),W-15,16,{align:"right"});
   doc.setLineWidth(0.4);doc.line(15,19,W-15,19);
   const datos=[["Forma",t.forma],["Medida (eje x desarrollo)",`${f(w)} x ${f(h)} mm`],["Nivel de corte",t.nivel||"—"],["Material",t.material||"—"],
     ["Cavidades eje x desarrollo",`${nx} x ${ny}`],["Separación al eje",`${f(sx)} mm`],["Separación al desarrollo",`${f(sy)} mm`],["Dientes",t.dientes||"—"],["Flecha",t.flecha||"—"],["Sistema",t.sistema||"—"]];
