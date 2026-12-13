@@ -538,9 +538,9 @@ async function openSolNew(){
     $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
   // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
   const flechas=()=>{const d=digital(),id=f.cat.value,antes=f.flecha.value;
-    const ops=d?["13"]:id==="flexo-mty"?flechasDe(id):["7","10","11","14","16"];
-    f.flecha.innerHTML=(d?"":'<option value="">Elige…</option>')+ops.map(o=>`<option>${o}</option>`).join("");
-    f.flecha.value=d?"13":id==="nilpeter-fa"?"14":id==="mo"?"16":flechasDe(id).includes(antes)?antes:"";};
+    const ops=flechasDe(d?"digital":id);
+    f.flecha.innerHTML=(ops.length>1?'<option value="">Elige…</option>':"")+ops.map(o=>`<option>${o}</option>`).join("");
+    f.flecha.value=ops.length===1?ops[0]:ops.includes(antes)?antes:"";};
   const modo=()=>{const d=digital();flechas();f.sep.required=d;f.sepEje.value=d?"3":"3.175";f.sep.readOnly=!d;f.dientes.readOnly=d;
     if(d){f.dientes.value="152";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sep.value=""}
     f.dataset.dig=d?"1":"";upd();sug()};
