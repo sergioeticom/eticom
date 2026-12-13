@@ -764,7 +764,7 @@ async function openSol(id){
       if(cotizando){
         const p=buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
-        const nota=p?"Precio leído del correo. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No encontré el precio en el texto: revisa el PDF y captúralo.":"No encontré el precio: captúralo.";
+        const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         return avanzar({status:"Cotización recibida",correos,cots:[...cots,{prov,precio:p?String(p.precio):"",moneda:p?.moneda||"USD",nota,t:Date.now()}]},"Cotización recibida");
       }
       if(st==="Pedido enviado")return avanzar({status:"Trabajando herramental",correos},"Confirmación recibida: trabajando herramental");

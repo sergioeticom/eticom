@@ -32,7 +32,13 @@
       return;
     }
     const nombre = palabras((h["content-disposition"] || "").match(/filename="?([^";]+)/i)?.[1] || tipo.match(/name="?([^";]+)/i)?.[1]);
-    if (nombre) { sal.adjuntos.push(nombre); return; }
+    if (nombre) {
+      sal.adjuntos.push(nombre);
+      if (/\.pdf$/i.test(nombre) && /base64/i.test(h["content-transfer-encoding"] || "")) {
+        try { sal.pdfs.push(bytesDe(atob(cuerpo.replace(/[^A-Za-z0-9+/=]/g, "")))); } catch (e) {}
+      }
+      return;
+    }
     if (!/^text\//i.test(tipo)) return;
     const cod = (h["content-transfer-encoding"] || "").toLowerCase();
     const binario = cod.includes("base64") ? atob(cuerpo.replace(/[^A-Za-z0-9+/=]/g, "")) : cod.includes("quoted") ? deCuotado(cuerpo) : cuerpo;
@@ -46,18 +52,35 @@
     return (i > 40 ? t.slice(0, i) : t).split("\n").filter(l => !l.trim().startsWith(">")).join("\n");
   };
 
+  // Texto de un PDF con pdf.js (copia local en lib/). Un PDF escaneado o protegido no da texto.
+  async function textoPdf(bytes) {
+    try {
+      const pdfjs = await import(new URL("lib/pdf.min.mjs", document.baseURI).href);
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.mjs", document.baseURI).href;
+      const tarea = pdfjs.getDocument({ data: bytes, isEvalSupported: false }), doc = await tarea.promise;
+      let texto = "";
+      for (let n = 1; n <= Math.min(doc.numPages, 10); n++) {
+        const { items } = await (await doc.getPage(n)).getTextContent();
+        texto += items.map(i => i.str + (i.hasEOL ? "\n" : " ")).join("") + "\n";
+      }
+      await tarea.destroy();
+      return texto;
+    } catch (e) { console.warn("No se pudo leer el PDF", e); return ""; }
+  }
+
   window.leerCorreo = async archivo => {
     if (typeof archivo === "string") return { de: "", asunto: "", texto: archivo, adjuntos: [] };
     if (/\.txt$/i.test(archivo.name)) return { de: "", asunto: "", texto: await archivo.text(), adjuntos: [] };
+    if (/\.pdf$/i.test(archivo.name)) return { de: "", asunto: "", texto: await textoPdf(new Uint8Array(await archivo.arrayBuffer())), adjuntos: [archivo.name] };
     if (!/\.eml$/i.test(archivo.name)) return { de: "", asunto: "", texto: "", adjuntos: [archivo.name] };
     const bytes = new Uint8Array(await archivo.arrayBuffer());
     let crudo = "";
     for (let i = 0; i < bytes.length; i += 32768) crudo += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-    const sal = { plano: "", html: "", adjuntos: [] };
+    const sal = { plano: "", html: "", adjuntos: [], pdfs: [] };
     recorrer(crudo, sal);
     const { h } = partir(crudo);
     const cabecera = v => palabras(decodificar(bytesDe(v || ""), "utf-8"));
-    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: sinHistorial(sal.plano.trim() ? sal.plano : sal.html), adjuntos: sal.adjuntos };
+    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: [sinHistorial(sal.plano.trim() ? sal.plano : sal.html), ...(await Promise.all(sal.pdfs.slice(0, 3).map(textoPdf)))].join("\n"), adjuntos: sal.adjuntos };
   };
 
   const numero = s => {
