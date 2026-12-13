@@ -27,7 +27,7 @@ create policy leer on public.catalogos for select to authenticated using (privad
 
 -- Lo que se captura en la página: cambios, solicitudes y movimientos. No se puede borrar.
 create table public.documentos (
-  coleccion text not null check (coleccion in ('suajes','solicitudes','cilindros','meta','proveedores','vendedores','materiales')),
+  coleccion text not null check (coleccion in ('suajes','solicitudes','cilindros','meta','proveedores','vendedores','materiales','destinatarios')),
   id text not null check (char_length(id) between 1 and 120),
   datos jsonb not null check (pg_column_size(datos) < 40000),
   actualizado_en timestamptz not null default now(),
@@ -40,8 +40,7 @@ create policy leer on public.documentos for select to authenticated using (priva
 create policy crear on public.documentos for insert to authenticated with check (privado.es_autorizado());
 create policy cambiar on public.documentos for update to authenticated using (privado.es_autorizado()) with check (privado.es_autorizado());
 
--- Fichas técnicas: espacio privado de archivos (máx. 10 MB), solo usuarios autorizados. No se borran.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('fichas','fichas',false,10485760,
-  array['application/pdf','image/png','image/jpeg','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+-- Fichas y adjuntos: espacio privado (máx. 10 MB), solo usuarios autorizados. No se borran.
+insert into storage.buckets (id, name, public, file_size_limit) values ('fichas','fichas',false,10485760);
 create policy "fichas leer" on storage.objects for select to authenticated using (bucket_id = 'fichas' and privado.es_autorizado());
-create policy "fichas subir" on storage.objects for insert to authenticated with check (bucket_id = 'fichas' and privado.es_autorizado());
+create policy "fichas subir" on storage.objects for insert to authenticated with check (bucket_id = 'fichas' and privado.es_autorizado() and lower(name) ~ '\.(pdf|png|jpg|jpeg|doc|docx|xls|xlsx|ai|eps|dxf|dwg|cdr|zip)$');

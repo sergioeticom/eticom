@@ -180,6 +180,11 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="bar" style="padding-top:4px"><button class="btn p" id="matNew" style="margin-left:auto">+ Agregar material</button></div>
   <div class="scroll"><table><thead><tr><th>Material</th><th>Ficha técnica</th><th>Estado</th><th></th></tr></thead><tbody id="matTb"></tbody></table></div>
 </section>
+<section class="wrap calc" id="destSec" hidden>
+  <div class="ch"><h2>Ingeniería y copias</h2><p>Personas que siempre reciben la solicitud de cotización con todas las especificaciones.</p></div>
+  <div class="bar" style="padding-top:4px"><button class="btn p" id="destNew" style="margin-left:auto">+ Agregar persona</button></div>
+  <div class="scroll"><table><thead><tr><th>Nombre o área</th><th>Correos</th><th>Estado</th><th></th></tr></thead><tbody id="destTb"></tbody></table></div>
+</section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="flow" id="compFlow"></div>
@@ -266,8 +271,8 @@ const STC={"Disponible":"var(--ok)","En reposición / reparación":"var(--amber)
 const PREFIX={"flexo-mx":["M"],"digital-mx":["DIG","DL"],"nilpeter-fa":["N"],"mo":["MO"],"flexo-mty":["MTY"],"digital-mty":["DMT"],"laser-dig":["SL"]};
 const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Número en producción","#":"Número en producción"};
 const PAGE=20;
-const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"]];
-const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales"]);
+const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"],["destinatarios","Ingeniería","#2b3a67","#ffffff"]];
+const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales","destinatarios"]);
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
@@ -325,7 +330,20 @@ async function doExport(id){
 }
 /* ---------- Catálogo de proveedores ---------- */
 const SURTE=["Suajes","Cilindros magnéticos","Cilindros impresores","Hot stamping / embosado","Suajes folding carton","Sellos sonrisa","Serigrafía"];
-let PROV={},VEND={},MAT={};
+let PROV={},VEND={},MAT={},DEST={};
+const destinatarios=()=>Object.entries(DEST).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+function renderDest(){
+  $("#destTb").innerHTML=destinatarios().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${(p.correos||[]).map(esc).join("<br>")||'<span class="gap mid">Sin correos</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-dest="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="4" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay personas. Agrega a quienes deben recibir cada solicitud.</td></tr>`;
+}
+// Sube archivos al espacio privado y regresa sus referencias
+const EXT=/\.(pdf|png|jpe?g|docx?|xlsx?|ai|eps|dxf|dwg|cdr|zip)$/i,ACEPTA=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.ai,.eps,.dxf,.dwg,.cdr,.zip";
+const archivoMalo=l=>{const x=l.find(a=>a.size>10485760||!EXT.test(a.name));return x?`No se puede adjuntar "${x.name}": máximo 10 MB, en PDF, imagen, Word, Excel, AI, EPS, DXF, DWG, CDR o ZIP.`:""};
+async function subirArchivos(carpeta,lista,avisar){
+  const out=[];
+  for(const a of lista){avisar?.("Subiendo "+a.name+"…");const ext=a.name.match(EXT)[0].toLowerCase(),ruta=`${carpeta}/${Date.now()}-${fileSafe(a.name.replace(EXT,""))}${ext}`;
+    await window.eticomArchivos.subir(ruta,a);out.push({nombre:a.name,ruta,t:Date.now()})}
+  return out;
+}
 const materiales=()=>Object.entries(MAT).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
 const enlaces=a=>(a||[]).map(x=>`<a href="#" data-ficha="${esc(x.ruta)}" style="color:var(--info);font-weight:700">📄 ${esc(x.nombre)}</a>`).join("<br>");
 function renderMat(){
@@ -348,14 +366,14 @@ function renderVend(){
 }
 // Misma ventana para los catálogos: "Surte" en proveedores, correos en proveedores y vendedores, archivos en materiales
 function editarProv(id,col="proveedores"){
-  const esProv=col==="proveedores",esMat=col==="materiales",MAPA=esProv?PROV:esMat?MAT:VEND,que=esProv?"proveedor":esMat?"material":"vendedor";
-  const lista=esProv?proveedores:esMat?materiales:vendedores,pintar=esProv?renderProv:esMat?renderMat:renderVend;
+  const esProv=col==="proveedores",esMat=col==="materiales",esDest=col==="destinatarios",MAPA=esProv?PROV:esMat?MAT:esDest?DEST:VEND,que=esProv?"proveedor":esMat?"material":esDest?"destinatario":"vendedor";
+  const lista=esProv?proveedores:esMat?materiales:esDest?destinatarios:vendedores,pintar=esProv?renderProv:esMat?renderMat:esDest?renderDest:renderVend;
   let archivos=[...(MAPA[id]?.archivos||[])];
   const p=MAPA[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
   d.innerHTML=`<div class="dh"><h3>${id?"Editar "+que:"Nuevo "+que}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
    <label class="w">Nombre<input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></label>
    ${esProv?`<div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>`:""}
-   ${esMat?`<div class="w"><b style="font-size:13px">Ficha técnica</b><div data-archivos style="margin:8px 0"></div><input type="file" name="ficha" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"><p class="hint" style="margin:4px 0 0;color:var(--muted)">PDF, imagen, Word o Excel. Máximo 10 MB por archivo.</p></div>`:`<label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>`}
+   ${esMat?`<div class="w"><b style="font-size:13px">Ficha técnica</b><div data-archivos style="margin:8px 0"></div><input type="file" name="ficha" multiple accept="${ACEPTA}"><p class="hint" style="margin:4px 0 0;color:var(--muted)">PDF, imagen, Word o Excel. Máximo 10 MB por archivo.</p></div>`:`<label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>`}
    <label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${p.activo===false?"selected":""}>Inactivo</option></select></label>
    <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar ${que}</button></div></form><p class="err"></p></div>`;
   document.body.appendChild(d);
@@ -372,12 +390,11 @@ function editarProv(id,col="proveedores"){
     if(malo)return error("Este correo no está completo: "+malo);
     if(lista().some(x=>x.id!==id&&x.nombre.toLowerCase()===nombre.toLowerCase()))return error("Ese "+que+" ya está en el catálogo.");
     const clave=id||fileSafe(nombre).toLowerCase().slice(0,60)||String(Date.now());
-    const grande=nuevos.find(a=>a.size>10485760);if(grande)return error("Este archivo pesa más de 10 MB: "+grande.name);
+    const malas=archivoMalo(nuevos);if(malas)return error(malas);
     const boton=f.querySelector("button.p");boton.disabled=true;
     const doc={nombre,...(esProv?{surte:[...f.querySelectorAll('[name="surte"]:checked')].map(i=>i.value)}:{}),...(esMat?{archivos}:{correos}),activo:!!f.elements.activo.value,cambio:{t:Date.now(),por:window.eticomUsuario||""}};
     try{
-      for(const a of nuevos){error("Subiendo "+a.name+"…");const ruta=`${col}/${clave}/${Date.now()}-${fileSafe(a.name.replace(/\.[^.]+$/,""))}${(a.name.match(/\.[^.]+$/)||[""])[0].toLowerCase()}`;
-        await window.eticomArchivos.subir(ruta,a);archivos.push({nombre:a.name,ruta,t:Date.now()})}
+      archivos.push(...await subirArchivos(`${col}/${clave}`,nuevos,error));
       if(db)await db.doc(col+"/"+clave).set(doc);MAPA[clave]=doc;d.close();pintar();toast(que[0].toUpperCase()+que.slice(1)+" guardado")}
     catch(x){boton.disabled=false;error("No se pudo guardar: "+(x?.message||"sin permiso"))}};
   d.showModal();
@@ -385,6 +402,7 @@ function editarProv(id,col="proveedores"){
 document.addEventListener("click",e=>{const b=e.target.closest("[data-prov]");if(b)editarProv(b.dataset.prov);else if(e.target.closest("#provNew"))editarProv("")});
 document.addEventListener("click",e=>{const a=e.target.closest("[data-ficha]");if(a){e.preventDefault();return abrirFicha(a.dataset.ficha)}
   const b=e.target.closest("[data-mat]");if(b)editarProv(b.dataset.mat,"materiales");else if(e.target.closest("#matNew"))editarProv("","materiales")});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-dest]");if(b)editarProv(b.dataset.dest,"destinatarios");else if(e.target.closest("#destNew"))editarProv("","destinatarios")});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-vend]");if(b)editarProv(b.dataset.vend,"vendedores");else if(e.target.closest("#vendNew"))editarProv("","vendedores")});
 
 /* ---------- Trazo de suaje para el proveedor (PDF a escala 1:1) ---------- */
@@ -600,8 +618,9 @@ async function openSolNew(){
    <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
-   <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o dos</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
+   <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o varios</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
    <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
+   <label class="w">Documentos adjuntos (trazo, ficha técnica u otros)<input type="file" name="adjuntos" multiple accept="${ACEPTA}"></label>
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn d" id="strazo">Ver trazo</button><button class="btn p" id="ssave">Enviar a cotización</button>`;
   const f=$("#sf");
@@ -634,20 +653,20 @@ async function openSolNew(){
   $("#strazo").onclick=()=>{const g=n=>f[n].value.trim();$("#serr2").textContent="";
     bajarTrazo({folio:"",eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep"),sepEje:g("sepEje"),sistema:g("sistema")},m=>$("#serr2").textContent=m)};
   const elegidos=()=>[...f.querySelectorAll('[name="prov"]:checked')].map(i=>i.value);
-  $("#sprov").onchange=()=>{const n=elegidos().length;f.querySelectorAll('[name="prov"]').forEach(i=>i.disabled=!i.checked&&n>=2)};
   $("#ssave").onclick=async()=>{
     if(!f.reportValidity())return;
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
     const firma=f.firma.value.trim();lsSet("firma",firma);
+    const adj=[...f.elements.adjuntos.files],malas=archivoMalo(adj);if(malas){$("#serr2").textContent=malas;return}
     const nums=Object.keys(SOL).map(k=>parseInt(k.replace(/\D/g,""))||0);const folio="SOL-"+String(Math.max(0,...nums)+1).padStart(4,"0");
-    let trazo=null;const file=f.trazo?.files[0];
-    if(file){try{const as=await window.claude?.use("assets");if(!as)throw {message:"No tienes permiso para subir archivos aquí"};const up=await as.upload(file.type?file:new Blob([file],{type:"application/pdf"}));trazo={id:up.id,name:file.name}}
-      catch(e){$("#serr2").textContent="No se pudo subir el PDF: "+(e?.message||e?.code||"error");return}}
+    let archivos=[];const boton=$("#ssave");boton.disabled=true;
+    try{archivos=await subirArchivos("solicitudes/"+folio,adj,m=>$("#serr2").textContent=m)}
+    catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo subir el documento: "+(e?.message||"error");return}
     const g=n=>f[n].value.trim();
     const doc={folio,status:"En cotización",motivo:"Nuevo",cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
-      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),proveedor:elegidos().join(", "),notas:g("notas"),trazo,guias:[],created:Date.now(),
+      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),proveedor:elegidos().join(", "),notas:g("notas"),archivos,guias:[],created:Date.now(),
       log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
-    if(!await solSave(folio,doc,`${folio} creada`,firma))return;$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
+    if(!await solSave(folio,doc,`${folio} creada`,firma)){boton.disabled=false;return}$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
   $("#dlgNew").showModal();
 }
 async function openSol(id){
@@ -656,7 +675,8 @@ async function openSol(id){
   const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Orden de compra",r.oc||"—"],["Entrega estimada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const acts={"En cotización":"cot","Cotizada":"apr","Compra aprobada":"guia","En tránsito":"guia","Recibida":"reg"}[r.status];
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
-   ${r.trazo?`<p><a href="/_blob/${esc(r.trazo.id)}" target="_blank" rel="noopener" style="color:var(--info);font-weight:700">📄 Ver PDF del trazo (${esc(r.trazo.name)})</a></p>`:""}
+   <b style="font-size:13px">Documentos adjuntos</b><p style="margin:6px 0">${enlaces(r.archivos)||'<span style="color:var(--muted)">Sin documentos.</span>'}</p>
+   <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:10px">Agregar documento <input type="file" id="sadj" multiple accept="${ACEPTA}"></label>
    ${r.notas?`<p style="color:var(--muted)">${esc(r.notas)}</p>`:""}
    <b style="font-size:13px">Guías</b>${(r.guias||[]).length?(r.guias||[]).map((g,i)=>{const u=trackUrl(g);return `<div class="guia"><b>${esc(g.carrier)}</b> <span>${esc(g.num)}</span><small style="color:var(--muted)">${esc(g.tramo||"")} · ${esc(fdate(g.t))}</small>${g.estado?`<span class="pill ps-tra">${esc(g.estado)}</span>`:""}${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Rastrear ↗</a>`:""}<button class="btn s" style="min-height:32px;padding:4px 10px" data-gest="${i}">Actualizar estado</button></div>`}).join(""):`<p style="color:var(--muted);margin:6px 0">Sin guías todavía.</p>`}
    <form class="form" id="af" autocomplete="off" style="margin-top:14px">
@@ -673,6 +693,9 @@ async function openSol(id){
   const commit=async(patch,a)=>{const firma=fir();if(!firma)return;const cm=f.cm.value.trim();const doc={...r,...patch,log:logAdd(r,firma,a,cm)};if(await solSave(id,doc,`${r.folio}: ${a}`,firma)){$("#dlgTool").close();renderComp();toast(`${r.folio}: ${a}`)}};
   $("#tbody").querySelectorAll("[data-gest]").forEach(b=>b.onclick=async e=>{e.preventDefault();const i=+b.dataset.gest;const est=f.cm.value.trim();if(!est){$("#aerr").textContent="Escribe el estado de la guía en Comentario (ej. En aduana, Entregada).";return}
     const guias=(r.guias||[]).map((g,k)=>k===i?{...g,estado:est,te:Date.now()}:g);await commit({guias},`Guía ${r.guias[i].num}: ${est}`)});
+  $("#sadj").onchange=async e=>{const l=[...e.target.files],malas=archivoMalo(l),error=m=>$("#aerr").textContent=m;if(malas)return error(malas);
+    try{const nuevos=await subirArchivos("solicitudes/"+r.folio,l,error);await commit({archivos:[...(r.archivos||[]),...nuevos]},"Documento adjunto: "+nuevos.map(x=>x.nombre).join(", "))}
+    catch(x){error("No se pudo subir: "+(x?.message||"error"))}};
   if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit({status:"Cancelada"},"Cancelada")};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
   if($("#srec"))$("#srec").onclick=()=>commit({status:"Recibida",recibido:Date.now()},"Recibida");
@@ -754,8 +777,8 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
-  if(ca||cm||co||ho||pr||ve||ma){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
+  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const de=sec==="destinatarios";$("#destSec").hidden=!de;if(de)renderDest();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma||de;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  if(ca||cm||co||ho||pr||ve||ma||de){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
@@ -974,6 +997,7 @@ window.eticomCatalogos().then(({listas:d,cilindros,hojas})=>{
     db.collection("proveedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());PROV=o;if(sec==="proveedores")renderProv()},()=>{});
     db.collection("vendedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());VEND=o;if(sec==="vendedores")renderVend()},()=>{});
     db.collection("materiales").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());MAT=o;if(sec==="materiales")renderMat()},()=>{});
+    db.collection("destinatarios").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());DEST=o;if(sec==="destinatarios")renderDest()},()=>{});
     db.collection("cilindros").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());cilOv=o;renderCil();if(sec==="distorsion")calc()},()=>{});
     db.collection("suajes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());overrides=o;render()},e=>{$("#mode").hidden=false;$("#mode").textContent="No se pudo leer la base compartida: "+(e?.message||"")});
   })();
