@@ -159,7 +159,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <button class="btn s xbtn" data-exp="hoja-xlsx">Excel</button><button class="btn s xbtn" data-exp="hoja-pdf">PDF</button>
   </div>
   <div class="scroll"><table><thead id="hojaTh"></thead><tbody id="hojaTb"></tbody></table></div>
-  <div class="pager"><span id="hojaN"></span></div>
+  <div class="pager"><span id="hojaN"></span><button class="btn s" data-hpg="-1">Anterior</button><button class="btn s" data-hpg="1">Siguiente</button></div>
 </section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
@@ -252,16 +252,18 @@ const TOP=new Set(["compras","distorsion"]);
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
-const HOJA_SEC={"folding":"folding","sellos":"sellos","serigrafia":"serigrafia"};
-let HOJAS={},lastHoja=[];
+const HOJA_SEC={"folding":"folding","sellos":"sellos","serigrafia":"serigrafia","cil-impresores":"cilimp"};
+let HOJAS={},lastHoja=[],hojaPage=0;
 function renderHoja(){
   const h=HOJAS[HOJA_SEC[sec]];if(!h)return;
   const q=$("#hojaQ").value.trim().toLowerCase();
   lastHoja=h.rows.filter(r=>!q||r.join(" ").toLowerCase().includes(q));
   $("#hojaT").textContent=h.titulo;$("#hojaSub").textContent=h.sub;
   $("#hojaTh").innerHTML="<tr>"+h.headers.map(x=>`<th style="cursor:default">${esc(x)}</th>`).join("")+"</tr>";
-  $("#hojaTb").innerHTML=lastHoja.map(r=>`<tr style="cursor:default">${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${h.headers.length}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
-  $("#hojaN").textContent=lastHoja.length+" registros";
+  const pags=Math.max(1,Math.ceil(lastHoja.length/PAGE));hojaPage=Math.min(hojaPage,pags-1);
+  $("#hojaTb").innerHTML=lastHoja.slice(hojaPage*PAGE,(hojaPage+1)*PAGE).map(r=>`<tr style="cursor:default">${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${h.headers.length}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
+  $("#hojaN").textContent=`${lastHoja.length} registros · página ${hojaPage+1} de ${pags}`;
+  document.querySelectorAll("[data-hpg]").forEach(b=>b.disabled=+b.dataset.hpg<0?!hojaPage:hojaPage>=pags-1);
 }
 
 /* ---------- Exportar a Excel y PDF ---------- */
@@ -555,7 +557,7 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
   if(ca||cm||co||ho){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
@@ -729,6 +731,7 @@ document.addEventListener("click",e=>{
   const cf=e.target.closest("[data-cf]");if(cf){compF=cf.dataset.cf;renderComp();return}
   const so=e.target.closest("tr[data-sol]");if(so){openSol(so.dataset.sol);return}
   const xb=e.target.closest("[data-exp]");if(xb){doExport(xb.dataset.exp);return}
+  const hp=e.target.closest("[data-hpg]");if(hp){hojaPage+=+hp.dataset.hpg;renderHoja();return}
   const cp=e.target.closest("[data-cpg]");if(cp){cilPage+=+cp.dataset.cpg;renderCil();return}
   const cg=e.target.closest("[data-cg]");if(cg){cilPage=0;cilG=cg.dataset.cg;renderCil();return}
   const ct=e.target.closest("tr[data-cil]");if(ct){openCil(ct.dataset.cil);return}
@@ -744,7 +747,7 @@ document.addEventListener("click",e=>{
 $("#newBtn").onclick=openNew;
 $("#cilNew").onclick=()=>openCil(null);
 $("#compNew").onclick=openSolNew;$("#compQ").addEventListener("input",renderComp);
-$("#cilQ").addEventListener("input",()=>{cilPage=0;renderCil()});$("#hojaQ").addEventListener("input",renderHoja);
+$("#cilQ").addEventListener("input",()=>{cilPage=0;renderCil()});$("#hojaQ").addEventListener("input",()=>{hojaPage=0;renderHoja()});
 
 ["#q","#fs","#ff"].forEach(s=>$(s).addEventListener("input",()=>{page=0;render()}));
 addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(SECS.some(x=>x[0]===id)){if(id!==sec)setSec(id);return}const c=ALLCATS.find(x=>x.id===id);if(c){if(c.sec!==sec){cur=c;setSec(c.sec)}if(cur?.id!==id)setCat(id)}});
