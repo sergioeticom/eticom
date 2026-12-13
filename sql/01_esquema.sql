@@ -27,7 +27,7 @@ create policy leer on public.catalogos for select to authenticated using (privad
 
 -- Lo que se captura en la página: cambios, solicitudes y movimientos. No se puede borrar.
 create table public.documentos (
-  coleccion text not null check (coleccion in ('suajes','solicitudes','cilindros','meta','proveedores')),
+  coleccion text not null check (coleccion in ('suajes','solicitudes','cilindros','meta','proveedores','vendedores')),
   id text not null check (char_length(id) between 1 and 120),
   datos jsonb not null check (pg_column_size(datos) < 40000),
   actualizado_en timestamptz not null default now(),

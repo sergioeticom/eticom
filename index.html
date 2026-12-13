@@ -170,6 +170,11 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="bar" style="padding-top:4px"><button class="btn p" id="provNew" style="margin-left:auto">+ Agregar proveedor</button></div>
   <div class="scroll"><table><thead><tr><th>Proveedor</th><th>Surte</th><th>Correos para solicitudes</th><th>Estado</th><th></th></tr></thead><tbody id="provTb"></tbody></table></div>
 </section>
+<section class="wrap calc" id="vendSec" hidden>
+  <div class="ch"><h2>Vendedores</h2><p>Catálogo de vendedores y sus correos.</p></div>
+  <div class="bar" style="padding-top:4px"><button class="btn p" id="vendNew" style="margin-left:auto">+ Agregar vendedor</button></div>
+  <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Correos</th><th>Estado</th><th></th></tr></thead><tbody id="vendTb"></tbody></table></div>
+</section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="flow" id="compFlow"></div>
@@ -256,8 +261,8 @@ const STC={"Disponible":"var(--ok)","En reposición / reparación":"var(--amber)
 const PREFIX={"flexo-mx":["M"],"digital-mx":["DIG","DL"],"nilpeter-fa":["N"],"mo":["MO"],"flexo-mty":["MTY"],"digital-mty":["DMT"],"laser-dig":["SL"]};
 const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Número en producción","#":"Número en producción"};
 const PAGE=20;
-const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"]];
-const TOP=new Set(["compras","distorsion","proveedores"]);
+const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"]];
+const TOP=new Set(["compras","distorsion","proveedores","vendedores"]);
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
@@ -315,20 +320,26 @@ async function doExport(id){
 }
 /* ---------- Catálogo de proveedores ---------- */
 const SURTE=["Suajes","Cilindros magnéticos","Cilindros impresores","Hot stamping / embosado","Suajes folding carton","Sellos sonrisa","Serigrafía"];
-let PROV={};
+let PROV={},VEND={};
+const vendedores=()=>Object.entries(VEND).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
 const proveedores=()=>Object.entries(PROV).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
 const proveedoresDe=que=>proveedores().filter(p=>p.activo!==false&&(p.surte||[]).includes(que));
 function renderProv(){
   $("#provTb").innerHTML=proveedores().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${esc((p.surte||[]).join(", ")||"—")}</td><td>${(p.correos||[]).map(esc).join("<br>")||'<span class="gap mid">Sin correos</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-prov="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="5" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay proveedores.</td></tr>`;
 }
-function editarProv(id){
-  const p=PROV[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
-  d.innerHTML=`<div class="dh"><h3>${id?"Editar proveedor":"Nuevo proveedor"}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
+function renderVend(){
+  $("#vendTb").innerHTML=vendedores().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${(p.correos||[]).map(esc).join("<br>")||'<span class="gap mid">Sin correos</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-vend="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="4" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay vendedores.</td></tr>`;
+}
+// Misma ventana para proveedores y vendedores; solo los proveedores llevan "Surte"
+function editarProv(id,col="proveedores"){
+  const esProv=col==="proveedores",MAPA=esProv?PROV:VEND,que=esProv?"proveedor":"vendedor";
+  const p=MAPA[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
+  d.innerHTML=`<div class="dh"><h3>${id?"Editar "+que:"Nuevo "+que}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
    <label class="w">Nombre<input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></label>
-   <div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>
-   <label class="w">Correos para solicitudes (uno por renglón)<textarea name="correos" rows="4" placeholder="ventas@proveedor.com">${esc((p.correos||[]).join("\n"))}</textarea></label>
+   ${esProv?`<div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>`:""}
+   <label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>
    <label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${p.activo===false?"selected":""}>Inactivo</option></select></label>
-   <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar proveedor</button></div></form><p class="err"></p></div>`;
+   <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar ${que}</button></div></form><p class="err"></p></div>`;
   document.body.appendChild(d);
   d.querySelector(".dh button").onclick=()=>d.close();d.onclose=()=>d.remove();
   const f=d.querySelector("form"),error=m=>d.querySelector(".err").textContent=m;
@@ -337,14 +348,15 @@ function editarProv(id){
     const malo=correos.find(c=>!/^[^@]+@[^@]+\.[^@]+$/.test(c));
     if(!nombre)return error("Escribe el nombre.");
     if(malo)return error("Este correo no está completo: "+malo);
-    if(proveedores().some(x=>x.id!==id&&x.nombre.toLowerCase()===nombre.toLowerCase()))return error("Ese proveedor ya está en el catálogo.");
+    if((esProv?proveedores():vendedores()).some(x=>x.id!==id&&x.nombre.toLowerCase()===nombre.toLowerCase()))return error("Ese "+que+" ya está en el catálogo.");
     const clave=id||fileSafe(nombre).toLowerCase().slice(0,60)||String(Date.now());
-    const doc={nombre,surte:[...f.querySelectorAll('[name="surte"]:checked')].map(i=>i.value),correos,activo:!!f.elements.activo.value,cambio:{t:Date.now(),por:window.eticomUsuario||""}};
-    try{if(db)await db.doc("proveedores/"+clave).set(doc);PROV[clave]=doc;d.close();renderProv();toast("Proveedor guardado")}
+    const doc={nombre,...(esProv?{surte:[...f.querySelectorAll('[name="surte"]:checked')].map(i=>i.value)}:{}),correos,activo:!!f.elements.activo.value,cambio:{t:Date.now(),por:window.eticomUsuario||""}};
+    try{if(db)await db.doc(col+"/"+clave).set(doc);MAPA[clave]=doc;d.close();esProv?renderProv():renderVend();toast(esProv?"Proveedor guardado":"Vendedor guardado")}
     catch(x){error("No se pudo guardar: "+(x?.message||"sin permiso"))}};
   d.showModal();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-prov]");if(b)editarProv(b.dataset.prov);else if(e.target.closest("#provNew"))editarProv("")});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-vend]");if(b)editarProv(b.dataset.vend,"vendedores");else if(e.target.closest("#vendNew"))editarProv("","vendedores")});
 
 /* ---------- Trazo de suaje para el proveedor (PDF a escala 1:1) ---------- */
 const MATERIALES=["Bopp Blanco"];
@@ -549,7 +561,7 @@ async function openSolNew(){
    <label>Separación al desarrollo (mm)<input name="sep" readonly placeholder="Se calcula sola"></label>
    <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
    <div class="sec-t">Cliente y proveedor</div>
-   <label>Cliente<input name="cliente"></label><label>Vendedor<input name="vendedor"></label>
+   <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
    <label class="w">Producto / descripción<input name="producto"></label>
    <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o dos</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
    <label>Envío<select name="envio"><option>Directo desde EE. UU.</option><option>Vía distribuidor Querétaro</option><option>Otro</option></select></label>
@@ -706,8 +718,8 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
-  if(ca||cm||co||ho||pr){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
+  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  if(ca||cm||co||ho||pr||ve){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
@@ -923,6 +935,7 @@ window.eticomCatalogos().then(({listas:d,cilindros,hojas})=>{
     db.collection("meta").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());meta=o;render();renderCil()},()=>{});
     db.collection("solicitudes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());SOL=o;renderComp()},()=>{});
     db.collection("proveedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());PROV=o;if(sec==="proveedores")renderProv()},()=>{});
+    db.collection("vendedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());VEND=o;if(sec==="vendedores")renderVend()},()=>{});
     db.collection("cilindros").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());cilOv=o;renderCil();if(sec==="distorsion")calc()},()=>{});
     db.collection("suajes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());overrides=o;render()},e=>{$("#mode").hidden=false;$("#mode").textContent="No se pudo leer la base compartida: "+(e?.message||"")});
   })();
