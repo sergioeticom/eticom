@@ -460,16 +460,18 @@ async function makeTrazo(t){
   await loadJs("lib/jspdf.umd.min.js");const {jsPDF}=window.jspdf;
   const {w,h,nx,ny,sx,sy,circ,radio}=t,ancho=nx*w+(nx-1)*sx,alto=ny*h+(ny-1)*sy;
   // La hoja crece si hace falta para conservar la escala 1:1
-  const W=Math.max(215.9,ancho+80),H=Math.max(279.4,alto+125),x0=Math.max(35,(W-ancho)/2),y0=82;
+  const W=Math.max(215.9,ancho+80),H=Math.max(279.4,alto+131),x0=Math.max(35,(W-ancho)/2),y0=88;
   const doc=new jsPDF({unit:"mm",format:[W,H],orientation:W>H?"landscape":"portrait"});
   const f=v=>String(Math.round(v*1000)/1000),txt=(s,x,y,o)=>doc.text(String(s),x,y,o);
   doc.setTextColor(0);doc.setDrawColor(0);
   doc.setFont("helvetica","bold");doc.setFontSize(15);txt("ETICOM · Trazo de suaje",15,16);
   doc.setFont("helvetica","normal");doc.setFontSize(9);txt(`${t.folio||"Borrador"} · ${new Date().toLocaleDateString("es-MX")}`,W-15,16,{align:"right"});
   doc.setLineWidth(0.4);doc.line(15,19,W-15,19);
-  const datos=[["Forma",t.forma],["Medida (eje x desarrollo)",`${f(w)} x ${f(h)} mm`],["Esquinas",circ?"—":`${t.esq} (radio ${f(radio)} mm)`],["Nivel de corte",t.nivel||"—"],["Material",t.material||"—"],
+  const datos=[["Forma",t.forma],["Medida (eje x desarrollo)",`${f(w)} x ${f(h)} mm`],["Nivel de corte",t.nivel||"—"],["Material",t.material||"—"],
     ["Cavidades eje x desarrollo",`${nx} x ${ny}`],["Separación al eje",`${f(sx)} mm`],["Separación al desarrollo",`${f(sy)} mm`],["Dientes",t.dientes||"—"],["Flecha",t.flecha||"—"],["Sistema",t.sistema||"—"]];
-  datos.forEach(([k,v],i)=>{const cx=i<5?15:W/2+5,cy=26+(i<5?i:i-5)*6;doc.setFont("helvetica","bold");txt(k+":",cx,cy);doc.setFont("helvetica","normal");txt(v,cx+46,cy)});
+  // Esquinas: dato clave, destacado arriba y tal como viene en la lista
+  if(!circ){doc.setLineWidth(0.8);doc.rect(15,22,W-30,11,"S");doc.setFont("helvetica","bold");doc.setFontSize(18);txt("ESQUINAS: "+t.esq,W/2,29.8,{align:"center"});doc.setFontSize(9);doc.setFont("helvetica","normal")}
+  datos.forEach(([k,v],i)=>{const cx=i<5?15:W/2+5,cy=40+(i<5?i:i-5)*6;doc.setFont("helvetica","bold");txt(k+":",cx,cy);doc.setFont("helvetica","normal");txt(v,cx+46,cy)});
   // Líneas de corte: continuas y negras
   doc.setLineWidth(0.25);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+i*(w+sx),y=y0+j*(h+sy);
@@ -487,9 +489,6 @@ async function makeTrazo(t){
   cotaH(x0,x0+ancho,y0+alto+10,y0+alto+0.5,"Total al eje "+f(ancho)+" mm");
   const xr=x0+ancho+10;doc.line(x0+ancho+0.5,y0,xr+1.5,y0);doc.line(x0+ancho+0.5,y0+alto,xr+1.5,y0+alto);doc.line(xr,y0,xr,y0+alto);
   vertical("Total al desarrollo "+f(alto)+" mm",xr+4,y0+alto/2);
-  let pie=y0+alto+20;
-  if(!circ&&radio>0){txt(`Esquinas redondeadas: radio ${f(radio)} mm (${t.esq}) en todas las cavidades.`,x0,pie);pie+=5}
-  if(!circ&&!radio){txt("Esquinas rectas (90°).",x0,pie);pie+=5}
   doc.setFontSize(9);txt("Dibujo a escala 1:1. Medidas en milímetros. Imprimir al 100 %, sin ajustar a la página.",15,H-12);
   return doc.output("blob");
 }
