@@ -43,4 +43,4 @@ create policy cambiar on public.documentos for update to authenticated using (pr
 -- Fichas y adjuntos: espacio privado (máx. 10 MB), solo usuarios autorizados. No se borran.
 insert into storage.buckets (id, name, public, file_size_limit) values ('fichas','fichas',false,10485760);
 create policy "fichas leer" on storage.objects for select to authenticated using (bucket_id = 'fichas' and privado.es_autorizado());
-create policy "fichas subir" on storage.objects for insert to authenticated with check (bucket_id = 'fichas' and privado.es_autorizado() and lower(name) ~ '\.(pdf|png|jpg|jpeg|doc|docx|xls|xlsx|ai|eps|dxf|dwg|cdr|zip)$');
+create policy "fichas subir" on storage.objects for insert to authenticated with check (bucket_id = 'fichas' and privado.es_autorizado() and lower(name) ~ '\.(pdf|png|jpg|jpeg|doc|docx|xls|xlsx|ai|eps|dxf|dwg|cdr|zip|eml|msg|txt)$');

@@ -30,13 +30,20 @@ Deno.serve(async (req) => {
   if (!/^SOL-\d+$/.test(folio)) return responder({ error: "Solicitud no válida." }, 400);
   const { data: fila } = await sb.from("documentos").select("datos").eq("coleccion", "solicitudes").eq("id", folio).maybeSingle();
   const r = fila?.datos as Doc | undefined;
-  if (!r || r.status !== "En cotización") return responder({ error: "Solo se envían solicitudes en cotización." }, 400);
+  const esPedido = b.tipo === "pedido";
+  if (!r || r.status !== (esPedido ? "Cotización recibida" : "En cotización")) return responder({ error: "La solicitud no está en el paso que permite este envío." }, 400);
 
   const catalogo = async (coleccion: string) => {
     const { data } = await sb.from("documentos").select("datos").eq("coleccion", coleccion);
     return (data || []).map((x) => x.datos as Doc).filter((x) => x.activo !== false);
   };
   const [ingenieria, proveedores, vendedores] = await Promise.all([catalogo("destinatarios"), catalogo("proveedores"), catalogo("vendedores")]);
+
+  // Solicitud de pedido: solo al proveedor cuya cotización se confirmó
+  if (esPedido) {
+    const elegida = ((r.cots || []) as Doc[]).find((c) => c.elegida);
+    if (!elegida || elegida.prov !== b.prov || typeof b.pedido !== "string" || b.pedido.length > 1_000_000) return responder({ error: "Falta confirmar el precio." }, 400);
+  }
 
   // Adjuntos: el trazo que dibuja la página y los documentos de esta solicitud
   const adjuntos: Adjunto[] = [], enlaces: { nombre: string; url: string }[] = [];
@@ -83,6 +90,14 @@ ${enlaces.length ? `<p>Documentos (los enlaces caducan en 7 días):</p><ul>${enl
     });
     (res.ok ? enviados : errores).push(quien);
   };
+
+  if (esPedido) {
+    const c = ((r.cots || []) as Doc[]).find((x) => x.elegida)!, no = "PED-" + folio.slice(4);
+    await enviar(c.prov, proveedores.find((p) => p.nombre === c.prov)?.correos || [], `Solicitud de pedido ${no} · Suaje ${r.eje} x ${r.des} mm`,
+      `<p>Buen día:</p><p>Adjuntamos la solicitud de pedido ${esc(no)} (${esc(folio)}) por ${esc(c.precio)} ${esc(c.moneda)}. Favor de confirmar de recibido.</p><p>Gracias.<br>ETICOM S.A. de C.V.</p>`,
+      [{ nombre: `ETICOM_Solicitud_de_pedido_${no}.pdf`, base64: b.pedido }, ...adjuntos.filter((a) => a.nombre.startsWith("ETICOM_Trazo"))]);
+    return responder({ configurado: true, enviados, sinCorreo, errores });
+  }
 
   const asunto = `Solicitud de cotización ${folio} · Suaje ${r.eje} x ${r.des} mm`;
   await enviar("Ingeniería", [...new Set(ingenieria.flatMap((p) => p.correos || []))] as string[], asunto, html, adjuntos);
