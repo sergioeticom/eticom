@@ -505,7 +505,6 @@ async function openSolNew(){
    <label>Flecha<select name="flecha" required><option value="">Elige…</option>${FLECHAS.map(o=>`<option>${o}</option>`).join("")}</select></label>
    <label>Nivel de corte<select name="nivel" required><option value="">Elige…</option><option>Medio</option><option>Completo</option></select></label>
    <label>Material<select name="material" required>${MATERIALES.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>
-   <div class="sec-t">Distorsión: cavidades y dientes</div>
    <p class="hint" id="sughint" style="color:var(--muted);grid-column:1/-1;margin:0"></p>
    <div class="sug" id="sug"></div>
    <label>Cavidades al eje<input name="cavEje" inputmode="numeric" required></label>
