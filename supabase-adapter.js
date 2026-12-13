@@ -15,7 +15,7 @@
   const caja = document.createElement("div");
   caja.style.cssText = "position:fixed;inset:0;z-index:20;background:var(--surface);display:flex;align-items:center;justify-content:center;padding:16px";
   caja.innerHTML = `<form class="form" style="width:min(360px,100%);grid-template-columns:1fr">
-    <div class="brand"><h1>ETICOM <span>·</span> Herramentales</h1><p>Acceso con usuario autorizado</p></div>
+    <div class="brand"><h1><img src="img/logo-eticom.jpg" alt="ETICOM S.A. de C.V. · Etiquetas y Empaque Flexible" style="display:block;width:330px;max-width:100%;height:auto;background:#fff"></h1><p>Acceso con usuario autorizado</p></div>
     <label>Usuario<input name="correo" autocomplete="username" required></label>
     <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
     <button class="btn p">Entrar</button><p class="err"></p></form>`;
