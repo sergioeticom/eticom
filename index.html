@@ -266,6 +266,7 @@ function renderHoja(){
   lastHojaH=h.headers;
   const sinOff=h.headers.indexOf("CANTIDAD OFFSET");
   if(sinOff>=0&&hojaG!=="Nilpeter MO"){lastHojaH=h.headers.filter((x,i)=>i!==sinOff);lastHoja=lastHoja.map(r=>r.filter((x,i)=>i!==sinOff))}
+  else if(sinOff>=0)lastHojaH=h.headers.map(x=>x==="CANTIDAD"?"CANTIDAD FLEXO":x);
   $("#hojaT").textContent=h.titulo;$("#hojaSub").textContent=h.sub;
   $("#hojaTh").innerHTML="<tr>"+lastHojaH.map(x=>`<th style="cursor:default">${esc(x)}</th>`).join("")+"</tr>";
   const pags=Math.max(1,Math.ceil(lastHoja.length/PAGE));hojaPage=Math.min(hojaPage,pags-1);
