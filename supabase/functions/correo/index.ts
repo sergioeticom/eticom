@@ -94,8 +94,8 @@ ${enlaces.length ? `<p>Documentos (los enlaces caducan en 7 días):</p><ul>${enl
   if (esPedido) {
     const c = ((r.cots || []) as Doc[]).find((x) => x.elegida)!, no = "PED-" + folio.slice(4);
     await enviar(c.prov, proveedores.find((p) => p.nombre === c.prov)?.correos || [], `Solicitud de pedido ${no} · Suaje ${r.eje} x ${r.des} mm`,
-      `<p>Buen día:</p><p>Adjuntamos la solicitud de pedido ${esc(no)} (${esc(folio)}) por ${esc(c.precio)} ${esc(c.moneda)}. Favor de confirmar de recibido.</p><p>Gracias.<br>ETICOM S.A. de C.V.</p>`,
-      [{ nombre: `ETICOM_Solicitud_de_pedido_${no}.pdf`, base64: b.pedido }, ...adjuntos.filter((a) => a.nombre.startsWith("ETICOM_Trazo"))]);
+      `<p>Buen día:</p><p>Adjuntamos la solicitud de pedido ${esc(no)} (${esc(folio)}) por ${esc(c.precio)} ${esc(c.moneda)}. Favor de confirmar de recibido.</p>${enlaces.map((e) => `<p><a href="${esc(e.url)}">${esc(e.nombre)}</a></p>`).join("")}<p>Gracias.<br>ETICOM S.A. de C.V.</p>`,
+      [{ nombre: `ETICOM_Solicitud_de_pedido_${no}.pdf`, base64: b.pedido }, ...adjuntos]);
     return responder({ configurado: true, enviados, sinCorreo, errores });
   }
 

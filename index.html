@@ -797,7 +797,8 @@ async function openSol(id){
     $("#penv").onclick=async e=>{if(!confirm(`Se enviará la solicitud de pedido ${pedido.no} a ${pedido.prov} por ${pedido.precio} ${pedido.moneda}. ¿Enviar?`))return;
       const error=m=>$("#aerr").textContent=m;e.target.disabled=true;error("Enviando pedido…");
       try{
-        const x=await window.eticomCorreo({tipo:"pedido",folio:r.folio,pedido:await aBase64(await makePedido(r,pedido)),prov:pedido.prov});
+        const t=datosTrazo(r,()=>{});
+        const x=await window.eticomCorreo({trazo:t?await aBase64(await makeTrazo(t)):null,tipo:"pedido",folio:r.folio,pedido:await aBase64(await makePedido(r,pedido)),prov:pedido.prov});
         e.target.disabled=false;
         if(!x.configurado)return error("No se envió: falta que Sistemas conecte Microsoft 365. Guarda el PDF desde «Ver pedido», mándalo tú y usa «Marcar como enviado».");
         if(!x.enviados.length)return error(x.sinCorreo.length?`No se envió: ${pedido.prov} no tiene correo capturado.`:"Falló el envío del pedido.");
