@@ -465,7 +465,7 @@ async function makeTrazo(t){
   const f=v=>String(Math.round(v*1000)/1000),txt=(s,x,y,o)=>doc.text(String(s),x,y,o);
   doc.setTextColor(0);doc.setDrawColor(0);
   doc.setFont("helvetica","bold");doc.setFontSize(15);txt("ETICOM · Trazo de suaje",15,16);
-  doc.setFont("helvetica","normal");doc.setFontSize(9);txt([t.folio,new Date().toLocaleDateString("es-MX")].filter(Boolean).join(" · "),W-15,16,{align:"right"});
+  doc.setFont("helvetica","normal");doc.setFontSize(9);txt(new Date().toLocaleDateString("es-MX"),W-15,16,{align:"right"});
   doc.setLineWidth(0.4);doc.line(15,19,W-15,19);
   const datos=[["Forma",t.forma],["Medida (eje x desarrollo)",`${f(w)} x ${f(h)} mm`],["Nivel de corte",t.nivel||"—"],["Material",t.material||"—"],
     ["Cavidades eje x desarrollo",`${nx} x ${ny}`],["Separación al eje",`${f(sx)} mm`],["Separación al desarrollo",`${f(sy)} mm`],["Dientes",t.dientes||"—"],["Flecha",t.flecha||"—"],["Sistema",t.sistema||"—"]];
