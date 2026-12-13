@@ -1,0 +1,28 @@
+# Cómo continuar el proyecto en otra computadora
+
+Nota para retomar el trabajo con Claude Code. Responder en español; el usuario no es programador.
+
+## Dónde está cada cosa
+- Código: este repositorio (GitHub Pages publica la rama `main`; el usuario publica con *Push origin* en GitHub Desktop).
+- Datos, usuarios, archivos y funciones: proyecto `eticom` en Supabase.
+- Datos reales: solo en Supabase. Nunca subirlos a este repositorio, que es público.
+
+## Reglas del proyecto
+- Conservar el diseño existente; proponer el plan antes de construir cambios grandes.
+- Avisar cuando un cambio modifique la base de datos y mantener `sql/01_esquema.sql` al día.
+- No generar entregables hasta que el usuario lo pida.
+
+## Estado
+Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, ingeniería), solicitud de suaje con trazo y adjuntos, flujo por estatus con correos arrastrados y lectura de precios, envío de correo (ver `CORREO.md`).
+
+## Pendiente
+- Sistemas: conectar Microsoft 365 según `CORREO.md` y probar un envío real.
+- Ajustar la lectura de correos con ejemplos reales (fuera de este repositorio).
+- Formato real de la solicitud de pedido.
+- Definir qué usuario registra la entrada a Eticom (permisos).
+- Solicitudes de los demás herramentales (hoy solo suaje).
+- Procedimiento de reposiciones y reafilados.
+- Borrar las capturas de prueba solo cuando el usuario lo pida.
+
+## Al terminar las correcciones, recordar
+El usuario pidió que se le recordara: producción debe revisar registros cuya flecha no cumple las reglas (13 digital/láser; 14 Nilpeter/FA; 16 MO; Monterrey 7 y 10; 11 solo Flexo México). Detectados: Nilpeter/FA 99 con 13, Digital México 2 con 14, Flexo México 2 con 13 y 1 con 1. No cambiar esos registros.
