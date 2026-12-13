@@ -36,3 +36,7 @@ Subir esta carpeta a un repositorio y activar **Settings → Pages → main / (r
 | `sql/` | Tablas y reglas de acceso |
 
 No incluye adjuntar PDF del trazo, consultar paqueterías, leer correos ni enviar avisos.
+
+## Archivos adjuntos
+
+Las fichas técnicas viven en Supabase Storage (espacio privado `fichas`). No viajan en el código ni en los SQL: al cambiar de cuenta hay que descargarlas y volver a subirlas.

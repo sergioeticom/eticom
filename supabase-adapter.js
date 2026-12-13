@@ -208,6 +208,19 @@
     })
   };
 
+  // Archivos en un espacio privado: solo usuarios autorizados, con enlaces que caducan en 5 minutos
+  window.eticomArchivos = {
+    async subir(ruta, archivo) {
+      const { error } = await sb.storage.from("fichas").upload(ruta, archivo, { contentType: archivo.type });
+      if (error) throw error;
+    },
+    async enlace(ruta) {
+      const { data, error } = await sb.storage.from("fichas").createSignedUrl(ruta, 300);
+      if (error) throw error;
+      return data.signedUrl;
+    }
+  };
+
   const downloads = {
     async save({ filename, data }) {
       const a = document.createElement("a");

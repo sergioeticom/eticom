@@ -175,6 +175,11 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="bar" style="padding-top:4px"><button class="btn p" id="vendNew" style="margin-left:auto">+ Agregar vendedor</button></div>
   <div class="scroll"><table><thead><tr><th>Vendedor</th><th>Correos</th><th>Estado</th><th></th></tr></thead><tbody id="vendTb"></tbody></table></div>
 </section>
+<section class="wrap calc" id="matSec" hidden>
+  <div class="ch"><h2>Materiales</h2><p>Catálogo de materiales y sus fichas técnicas.</p></div>
+  <div class="bar" style="padding-top:4px"><button class="btn p" id="matNew" style="margin-left:auto">+ Agregar material</button></div>
+  <div class="scroll"><table><thead><tr><th>Material</th><th>Ficha técnica</th><th>Estado</th><th></th></tr></thead><tbody id="matTb"></tbody></table></div>
+</section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="flow" id="compFlow"></div>
@@ -261,8 +266,8 @@ const STC={"Disponible":"var(--ok)","En reposición / reparación":"var(--amber)
 const PREFIX={"flexo-mx":["M"],"digital-mx":["DIG","DL"],"nilpeter-fa":["N"],"mo":["MO"],"flexo-mty":["MTY"],"digital-mty":["DMT"],"laser-dig":["SL"]};
 const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Número en producción","#":"Número en producción"};
 const PAGE=20;
-const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"]];
-const TOP=new Set(["compras","distorsion","proveedores","vendedores"]);
+const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"]];
+const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales"]);
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
@@ -320,7 +325,18 @@ async function doExport(id){
 }
 /* ---------- Catálogo de proveedores ---------- */
 const SURTE=["Suajes","Cilindros magnéticos","Cilindros impresores","Hot stamping / embosado","Suajes folding carton","Sellos sonrisa","Serigrafía"];
-let PROV={},VEND={};
+let PROV={},VEND={},MAT={};
+const materiales=()=>Object.entries(MAT).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+const enlaces=a=>(a||[]).map(x=>`<a href="#" data-ficha="${esc(x.ruta)}" style="color:var(--info);font-weight:700">📄 ${esc(x.nombre)}</a>`).join("<br>");
+function renderMat(){
+  $("#matTb").innerHTML=materiales().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${enlaces(p.archivos)||'<span class="gap mid">Sin ficha</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-mat="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="4" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay materiales.</td></tr>`;
+}
+// La ventana se abre antes de pedir el enlace para que el navegador no la bloquee
+async function abrirFicha(ruta){
+  const w=window.open("","_blank");
+  try{const url=await window.eticomArchivos.enlace(ruta);if(w){w.opener=null;w.location=url}else location.href=url}
+  catch(e){w?.close();toast("No se pudo abrir el archivo")}
+}
 const vendedores=()=>Object.entries(VEND).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
 const proveedores=()=>Object.entries(PROV).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
 const proveedoresDe=que=>proveedores().filter(p=>p.activo!==false&&(p.surte||[]).includes(que));
@@ -330,36 +346,48 @@ function renderProv(){
 function renderVend(){
   $("#vendTb").innerHTML=vendedores().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${(p.correos||[]).map(esc).join("<br>")||'<span class="gap mid">Sin correos</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-vend="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="4" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay vendedores.</td></tr>`;
 }
-// Misma ventana para proveedores y vendedores; solo los proveedores llevan "Surte"
+// Misma ventana para los catálogos: "Surte" en proveedores, correos en proveedores y vendedores, archivos en materiales
 function editarProv(id,col="proveedores"){
-  const esProv=col==="proveedores",MAPA=esProv?PROV:VEND,que=esProv?"proveedor":"vendedor";
+  const esProv=col==="proveedores",esMat=col==="materiales",MAPA=esProv?PROV:esMat?MAT:VEND,que=esProv?"proveedor":esMat?"material":"vendedor";
+  const lista=esProv?proveedores:esMat?materiales:vendedores,pintar=esProv?renderProv:esMat?renderMat:renderVend;
+  let archivos=[...(MAPA[id]?.archivos||[])];
   const p=MAPA[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
   d.innerHTML=`<div class="dh"><h3>${id?"Editar "+que:"Nuevo "+que}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
    <label class="w">Nombre<input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></label>
    ${esProv?`<div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>`:""}
-   <label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>
+   ${esMat?`<div class="w"><b style="font-size:13px">Ficha técnica</b><div data-archivos style="margin:8px 0"></div><input type="file" name="ficha" multiple accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx"><p class="hint" style="margin:4px 0 0;color:var(--muted)">PDF, imagen, Word o Excel. Máximo 10 MB por archivo.</p></div>`:`<label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>`}
    <label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${p.activo===false?"selected":""}>Inactivo</option></select></label>
    <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar ${que}</button></div></form><p class="err"></p></div>`;
   document.body.appendChild(d);
   d.querySelector(".dh button").onclick=()=>d.close();d.onclose=()=>d.remove();
   const f=d.querySelector("form"),error=m=>d.querySelector(".err").textContent=m;
+  const verArchivos=()=>{const c=d.querySelector("[data-archivos]");if(!c)return;
+    c.innerHTML=archivos.map((a,i)=>`<div class="guia"><span style="margin-right:auto">${enlaces([a])}</span><button type="button" class="btn s" data-quitar="${i}">Quitar</button></div>`).join("")||'<span class="hint" style="color:var(--muted)">Todavía no hay archivos.</span>';
+    c.querySelectorAll("[data-quitar]").forEach(b=>b.onclick=()=>{archivos.splice(+b.dataset.quitar,1);verArchivos()})};
+  verArchivos();
   f.onsubmit=async e=>{e.preventDefault();
-    const nombre=f.elements.nombre.value.trim(),correos=f.elements.correos.value.split(/[\s,;]+/).filter(Boolean);
+    const nombre=f.elements.nombre.value.trim(),correos=esMat?[]:f.elements.correos.value.split(/[\s,;]+/).filter(Boolean),nuevos=esMat?[...f.elements.ficha.files]:[];
     const malo=correos.find(c=>!/^[^@]+@[^@]+\.[^@]+$/.test(c));
     if(!nombre)return error("Escribe el nombre.");
     if(malo)return error("Este correo no está completo: "+malo);
-    if((esProv?proveedores():vendedores()).some(x=>x.id!==id&&x.nombre.toLowerCase()===nombre.toLowerCase()))return error("Ese "+que+" ya está en el catálogo.");
+    if(lista().some(x=>x.id!==id&&x.nombre.toLowerCase()===nombre.toLowerCase()))return error("Ese "+que+" ya está en el catálogo.");
     const clave=id||fileSafe(nombre).toLowerCase().slice(0,60)||String(Date.now());
-    const doc={nombre,...(esProv?{surte:[...f.querySelectorAll('[name="surte"]:checked')].map(i=>i.value)}:{}),correos,activo:!!f.elements.activo.value,cambio:{t:Date.now(),por:window.eticomUsuario||""}};
-    try{if(db)await db.doc(col+"/"+clave).set(doc);MAPA[clave]=doc;d.close();esProv?renderProv():renderVend();toast(esProv?"Proveedor guardado":"Vendedor guardado")}
-    catch(x){error("No se pudo guardar: "+(x?.message||"sin permiso"))}};
+    const grande=nuevos.find(a=>a.size>10485760);if(grande)return error("Este archivo pesa más de 10 MB: "+grande.name);
+    const boton=f.querySelector("button.p");boton.disabled=true;
+    const doc={nombre,...(esProv?{surte:[...f.querySelectorAll('[name="surte"]:checked')].map(i=>i.value)}:{}),...(esMat?{archivos}:{correos}),activo:!!f.elements.activo.value,cambio:{t:Date.now(),por:window.eticomUsuario||""}};
+    try{
+      for(const a of nuevos){error("Subiendo "+a.name+"…");const ruta=`${col}/${clave}/${Date.now()}-${fileSafe(a.name.replace(/\.[^.]+$/,""))}${(a.name.match(/\.[^.]+$/)||[""])[0].toLowerCase()}`;
+        await window.eticomArchivos.subir(ruta,a);archivos.push({nombre:a.name,ruta,t:Date.now()})}
+      if(db)await db.doc(col+"/"+clave).set(doc);MAPA[clave]=doc;d.close();pintar();toast(que[0].toUpperCase()+que.slice(1)+" guardado")}
+    catch(x){boton.disabled=false;error("No se pudo guardar: "+(x?.message||"sin permiso"))}};
   d.showModal();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-prov]");if(b)editarProv(b.dataset.prov);else if(e.target.closest("#provNew"))editarProv("")});
+document.addEventListener("click",e=>{const a=e.target.closest("[data-ficha]");if(a){e.preventDefault();return abrirFicha(a.dataset.ficha)}
+  const b=e.target.closest("[data-mat]");if(b)editarProv(b.dataset.mat,"materiales");else if(e.target.closest("#matNew"))editarProv("","materiales")});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-vend]");if(b)editarProv(b.dataset.vend,"vendedores");else if(e.target.closest("#vendNew"))editarProv("","vendedores")});
 
 /* ---------- Trazo de suaje para el proveedor (PDF a escala 1:1) ---------- */
-const MATERIALES=["Bopp Blanco"];
 const TRAZABLES=["RECTANGULAR","CIRCULAR","CUADRO"];
 // "1/8" son pulgadas; "0.5 MM" milímetros; "N/A" y "90°" sin radio; otra cosa queda por confirmar
 function radioDe(esq){const t=String(esq||"").trim();if(/^(N\/A|90)/i.test(t))return 0;
@@ -552,7 +580,7 @@ async function openSolNew(){
    <label>Esquinas<select name="esq" required><option value="">Elige…</option>${ESQ.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>
    <label>Flecha<select name="flecha" required><option value="">Elige…</option>${FLECHAS.map(o=>`<option>${o}</option>`).join("")}</select></label>
    <label>Nivel de corte<select name="nivel" required><option value="">Elige…</option><option>Medio</option><option>Completo</option></select></label>
-   <label>Material<select name="material" required>${MATERIALES.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>
+   <label>Material<select name="material" required>${materiales().filter(m=>m.activo!==false).map(m=>`<option>${esc(m.nombre)}</option>`).join("")}</select></label>
    <p class="hint" id="sughint" style="color:var(--muted);grid-column:1/-1;margin:0"></p>
    <div class="sug" id="sug"></div>
    <label>Cavidades al eje<input name="cavEje" inputmode="numeric" required></label>
@@ -718,8 +746,8 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
-  if(ca||cm||co||ho||pr||ve){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
+  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  if(ca||cm||co||ho||pr||ve||ma){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
@@ -936,6 +964,7 @@ window.eticomCatalogos().then(({listas:d,cilindros,hojas})=>{
     db.collection("solicitudes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());SOL=o;renderComp()},()=>{});
     db.collection("proveedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());PROV=o;if(sec==="proveedores")renderProv()},()=>{});
     db.collection("vendedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());VEND=o;if(sec==="vendedores")renderVend()},()=>{});
+    db.collection("materiales").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());MAT=o;if(sec==="materiales")renderMat()},()=>{});
     db.collection("cilindros").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());cilOv=o;renderCil();if(sec==="distorsion")calc()},()=>{});
     db.collection("suajes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());overrides=o;render()},e=>{$("#mode").hidden=false;$("#mode").textContent="No se pudo leer la base compartida: "+(e?.message||"")});
   })();
