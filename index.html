@@ -455,7 +455,7 @@ async function openSolNew(){
     const y=num(f.des.value),n=parseInt(f.cavDes.value),t=parseInt(f.dientes.value);f.sep.value=y>0&&n>0&&t>0?(t*PITCH/n-y).toFixed(2):"";};
   // La flecha decide de qué lista salen las sugerencias; sin flecha, de la lista elegida
   const listaSug=()=>{const fl=f.flecha.value,mty=f.cat.value==="flexo-mty";
-    const id=["7","10","11"].includes(fl)?(mty?"flexo-mty":"flexo-mx"):["13","14"].includes(fl)?"nilpeter-fa":fl==="16"?"mo":f.cat.value;
+    const id=["7","10"].includes(fl)?(mty?"flexo-mty":"flexo-mx"):fl==="11"?"flexo-mx":["13","14"].includes(fl)?"nilpeter-fa":fl==="16"?"mo":f.cat.value;
     return sc.find(x=>x.id===id)};
   const sug=()=>{const c=listaSug(),eje=num(f.eje.value),des=num(f.des.value);
     if(digital()){$("#sug").innerHTML="";$("#sughint").textContent="Digital y láser: cilindro de 152 dientes y separaciones fijas de 3 mm. Puedes cambiar las separaciones.";return}
@@ -465,9 +465,9 @@ async function openSolNew(){
     $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
   // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
   const flechas=()=>{const d=digital(),id=f.cat.value,antes=f.flecha.value;
-    const ops=d?["13"]:["7","10","11","14","16"];
+    const ops=d?["13"]:id==="flexo-mty"?flechasDe(id):["7","10","11","14","16"];
     f.flecha.innerHTML=(d?"":'<option value="">Elige…</option>')+ops.map(o=>`<option>${o}</option>`).join("");
-    f.flecha.value=d?"13":id==="nilpeter-fa"?"14":id==="mo"?"16":["7","10","11"].includes(antes)?antes:"";};
+    f.flecha.value=d?"13":id==="nilpeter-fa"?"14":id==="mo"?"16":flechasDe(id).includes(antes)?antes:"";};
   const modo=()=>{const d=digital();flechas();f.sep.required=d;f.sepEje.value=d?"3":"3.175";f.sep.readOnly=!d;f.dientes.readOnly=d;
     if(d){f.dientes.value="152";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sep.value=""}
     f.dataset.dig=d?"1":"";upd();sug()};
@@ -606,7 +606,7 @@ const ESQ=["1/8","N/A","90°","1/69","1/64","3/64","1/32","1/16","9/64","3/32","
 "0.25 MM","0.5 MM","1 MM","1.5 MM","2 MM","3 MM","4 MM","5 MM","7 MM","8 MM"];
 const FLECHAS=["7","10","11","13","14","16"];
 // Flechas que admite cada lista: 13 es exclusiva de digital y láser, 14 de Nilpeter/FA y 16 de MO
-const flechasDe=id=>/digital|laser/.test(id)?["13"]:id==="nilpeter-fa"?["14"]:id==="mo"?["16"]:["7","10","11"];
+const flechasDe=id=>/digital|laser/.test(id)?["13"]:id==="nilpeter-fa"?["14"]:id==="mo"?["16"]:id==="flexo-mty"?["7","10"]:["7","10","11"];
 const FIXED=h=>/^ETICOM\s*\/\s*DL$/i.test(h)?["ETICOM","DIGITAL LABEL"]:h==="Tipo de cilindro"?["Regular","Quick Change"]:h==="Forma"?FORMAS:/^(Esquinas|Ángulo)/.test(h)?ESQ:h==="Flecha"?FLECHAS:null;
 let CATS=[],cur=null,overrides={},meta={},db=null,user=null,me=null,sortK=null,sortD=1,page=0,names={};
 const START=new Date(2026,11,11);
