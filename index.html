@@ -469,7 +469,8 @@ async function openSolNew(){
     f.dataset.dig=d?"1":"";upd();sug()};
   f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value);f.cavEje.value=f.cavDes.value=f.dientes.value="";modo()};
   f.sistema.onchange=modo;f.sistema.value=sysOf(f.cat.value);
-  f.addEventListener("input",e=>{upd();if(e.target.name==="eje"||e.target.name==="des"||e.target.name==="flecha")sug()});f.motivo.onchange=upd;modo();
+  f.addEventListener("input",e=>{if(e.target.name==="flecha"&&!digital()){const l=listaSug();if(l)f.cat.value=l.id}
+    upd();if(e.target.name==="eje"||e.target.name==="des"||e.target.name==="flecha")sug()});f.motivo.onchange=upd;modo();
   $("#ssave").onclick=async()=>{
     if(!f.reportValidity())return;const firma=f.firma.value.trim();lsSet("firma",firma);
     const nums=Object.keys(SOL).map(k=>parseInt(k.replace(/\D/g,""))||0);const folio="SOL-"+String(Math.max(0,...nums)+1).padStart(4,"0");
