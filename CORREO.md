@@ -40,3 +40,4 @@ Poner correos internos en Ingeniería, en un proveedor de prueba y en un vendedo
 - Ingeniería y cada proveedor elegido (un correo por proveedor): especificaciones, trazo y adjuntos.
 - Vendedor: solo el aviso de que se solicitó la cotización.
 - Adjuntos que pasen de unos 2.5 MB en total viajan como enlaces que caducan en 7 días.
+- Solicitud de pedido: solo al proveedor cuya cotización se confirmó, con el PDF del pedido, el trazo y los adjuntos.
