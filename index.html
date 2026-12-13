@@ -567,6 +567,16 @@ async function solSave(id,doc,a,firma){
   try{await db.doc("solicitudes/"+id).set(doc);await db.doc("meta/compras").set(mt);return true}catch(e){toast("No se pudo guardar: "+(e?.message||"sin permiso"));return false}
 }
 const logAdd=(r,firma,a,n)=>[...(r.log||[]),{t:Date.now(),by:me,firma,a,n:n||""}].slice(-60);
+// Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
+const COTIZABLES=["Suaje","Cilindro magnético","Cilindro impresor","Hot stamping / embosado","Suaje folding carton","Sello sonrisa","Herramental de serigrafía"];
+function elegirCotizacion(){
+  $("#nh").textContent="¿Qué quieres cotizar?";
+  $("#nb").innerHTML=`<div class="catpick">${COTIZABLES.map((x,i)=>`<button type="button" class="cp" data-cot="${i}">${esc(x)}</button>`).join("")}</div><p class="err" id="cotmsg"></p>`;
+  $("#nf").innerHTML=`<button class="btn s" data-close>Solo ver solicitudes</button>`;
+  $("#nb").querySelectorAll("[data-cot]").forEach(b=>b.onclick=()=>{const i=+b.dataset.cot;
+    if(!i){$("#dlgNew").close();openSolNew()}else $("#cotmsg").textContent=`La solicitud de ${COTIZABLES[i].toLowerCase()} todavía está por definir.`});
+  if(!$("#dlgNew").open)$("#dlgNew").showModal();
+}
 async function openSolNew(){
   const fm0=await myName();const sc=ALLCATS.filter(c=>c.sec==="suajes");
   $("#nh").textContent="Nueva solicitud de cotización";
@@ -590,9 +600,7 @@ async function openSolNew(){
    <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
-   <label class="w">Producto / descripción<input name="producto"></label>
    <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o dos</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
-   <label>Envío<select name="envio"><option>Directo desde EE. UU.</option><option>Vía distribuidor Querétaro</option><option>Otro</option></select></label>
    <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn d" id="strazo">Ver trazo</button><button class="btn p" id="ssave">Enviar a cotización</button>`;
@@ -637,7 +645,7 @@ async function openSolNew(){
       catch(e){$("#serr2").textContent="No se pudo subir el PDF: "+(e?.message||e?.code||"error");return}}
     const g=n=>f[n].value.trim();
     const doc={folio,status:"En cotización",motivo:"Nuevo",cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
-      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),producto:g("producto"),proveedores:elegidos(),proveedor:elegidos().join(", "),envio:g("envio"),notas:g("notas"),trazo,guias:[],created:Date.now(),
+      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),proveedor:elegidos().join(", "),notas:g("notas"),trazo,guias:[],created:Date.now(),
       log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
     if(!await solSave(folio,doc,`${folio} creada`,firma))return;$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
   $("#dlgNew").showModal();
@@ -645,7 +653,7 @@ async function openSolNew(){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Cliente",r.cliente],["Vendedor",r.vendedor],["Producto",r.producto],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Envío",r.envio],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Orden de compra",r.oc||"—"],["Entrega estimada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Orden de compra",r.oc||"—"],["Entrega estimada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const acts={"En cotización":"cot","Cotizada":"apr","Compra aprobada":"guia","En tránsito":"guia","Recibida":"reg"}[r.status];
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${r.trazo?`<p><a href="/_blob/${esc(r.trazo.id)}" target="_blank" rel="noopener" style="color:var(--info);font-weight:700">📄 Ver PDF del trazo (${esc(r.trazo.name)})</a></p>`:""}
@@ -764,8 +772,8 @@ const START=new Date(2026,11,11);
 const lsGet=k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}};const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const fdate=t=>new Date(t).toLocaleString("es-MX",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
 async function myName(){if(user&&me){try{const ps=await user.profiles([me]);if(ps[me]?.name)return ps[me].name}catch(e){}}return lsGet("firma")}
-// Con sesión iniciada, el movimiento queda a nombre del usuario y no se puede escribir otro
-const firmaField=v=>{const u=window.eticomUsuario;return `<label class="w">${u?"Registrado por":"Firma (tu nombre)"} <span class="hint">queda registrada en el historial</span><input name="firma" required value="${esc(u||v)}" ${u?"readonly":""} placeholder="Nombre y apellido"></label>`};
+// Con sesión iniciada, el movimiento queda a nombre del usuario sin pedir nada en pantalla
+const firmaField=v=>{const u=window.eticomUsuario;return u?`<input type="hidden" name="firma" value="${esc(u)}">`:`<label class="w">Firma (tu nombre) <span class="hint">queda registrada en el historial</span><input name="firma" required value="${esc(v)}" placeholder="Nombre y apellido"></label>`};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cls=s=>"st-"+({"Disponible":"disp","En reposición / reparación":"rep","En tránsito":"tran","Baja":"baja"}[s]||"disp");
@@ -939,7 +947,8 @@ document.addEventListener("click",e=>{
 });
 $("#newBtn").onclick=openNew;
 $("#cilNew").onclick=()=>openCil(null);
-$("#compNew").onclick=openSolNew;$("#compQ").addEventListener("input",renderComp);
+$("#topmenu").addEventListener("click",e=>{if(e.target.closest('[data-sec="compras"]'))elegirCotizacion()});
+$("#compNew").onclick=elegirCotizacion;$("#compQ").addEventListener("input",renderComp);
 $("#cilQ").addEventListener("input",()=>{cilPage=0;renderCil()});$("#hojaQ").addEventListener("input",()=>{hojaPage=0;renderHoja()});
 
 ["#q","#fs","#ff"].forEach(s=>$(s).addEventListener("input",()=>{page=0;render()}));
