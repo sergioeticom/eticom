@@ -437,8 +437,8 @@ async function openSolNew(){
    <label>Cavidades al eje<input name="cavEje" inputmode="numeric" required></label>
    <label>Cavidades al desarrollo<input name="cavDes" inputmode="numeric" required></label>
    <label>Dientes<input name="dientes" inputmode="numeric" required></label>
-   <label id="sejl" hidden>Separación al eje (mm)<input name="sepEje" inputmode="decimal"></label>
    <label>Separación al desarrollo (mm)<input name="sep" readonly placeholder="Se calcula sola"></label>
+   <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
    ${segCampos()}
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<input name="vendedor"></label>
@@ -460,8 +460,8 @@ async function openSolNew(){
     $("#sug").innerHTML=o.map((x,i)=>`<button type="button" class="${x.dif<0.01?"ok":""}" data-i="${i}">No. ${esc(x.no)} · ${esc(x.medida)} · ${esc(x.cavEje||"–")}×${esc(x.cavDes||"–")} cav · ${esc(x.dientes||"–")} dts${x.prod?" · # "+esc(x.prod):""} · ${esc(x.status)}</button>`).join("");
     $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
   // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
-  const modo=()=>{const d=digital();$("#sejl").hidden=!d;f.sepEje.required=f.sep.required=d;f.sep.readOnly=!d;f.dientes.readOnly=d;
-    if(d){f.dientes.value="152";f.sepEje.value="3";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sepEje.value="";f.sep.value=""}
+  const modo=()=>{const d=digital();f.sep.required=d;f.sepEje.value=d?"3":"3.175";f.sep.readOnly=!d;f.dientes.readOnly=d;
+    if(d){f.dientes.value="152";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sep.value=""}
     f.dataset.dig=d?"1":"";upd();sug()};
   f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value);f.cavEje.value=f.cavDes.value=f.dientes.value="";modo()};
   f.sistema.onchange=modo;f.sistema.value=sysOf(f.cat.value);
@@ -474,7 +474,7 @@ async function openSolNew(){
       catch(e){$("#serr2").textContent="No se pudo subir el PDF: "+(e?.message||e?.code||"error");return}}
     const g=n=>f[n].value.trim();
     const doc={folio,status:"En cotización",motivo:g("motivo"),cat:g("cat"),sistema:g("sistema"),existente:g("existente"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),
-      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:digital()?num(g("sepEje")):null,cliente:g("cliente"),vendedor:g("vendedor"),producto:g("producto"),responsable:g("responsable"),suplente:g("suplente"),promesa:g("promesa"),paso:g("paso"),proveedor:g("proveedor"),envio:g("envio"),notas:g("notas"),trazo,guias:[],created:Date.now(),
+      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),producto:g("producto"),responsable:g("responsable"),suplente:g("suplente"),promesa:g("promesa"),paso:g("paso"),proveedor:g("proveedor"),envio:g("envio"),notas:g("notas"),trazo,guias:[],created:Date.now(),
       log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
     if(!await solSave(folio,doc,`${folio} creada`,firma))return;$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
   $("#dlgNew").showModal();
@@ -511,7 +511,7 @@ async function openSol(id){
   if($("#sact"))$("#sact").onclick=async()=>{
     if(acts==="reg"){const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
       const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
-        if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+"MM";if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return r.sepEje!=null?r.sep+"MM":r.sep.toFixed(3);
+        const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
         if(/^Cliente$/i.test(h))return r.cliente;if(/^Vendedor$/i.test(h))return r.vendedor;if(isObs(h))return `${r.motivo} · ${r.folio}${r.producto?" · "+r.producto:""}`;return null};
       pv.folio=r.folio;pv.onSaved=async(cc,no,firma2)=>{const doc={...r,status:"Registrada en lista",toolRef:key(cc.id,no),toolNo:no,log:logAdd(r,firma2,`Registrada en ${cc.label} No. ${no}`)};await solSave(id,doc,`${r.folio} registrada en lista`,firma2);renderComp()};
       $("#dlgTool").close();await formFor(c,pv);$("#dlgNew").showModal();return}
