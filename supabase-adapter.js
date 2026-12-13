@@ -46,7 +46,7 @@
     };
     let yo = null;
     try { yo = await funcion({ accion: "yo" }); } catch (e) { console.warn(e.message); }
-    if (yo?.nombre) try { localStorage.setItem("firma", yo.nombre); } catch (e) {}
+    if (yo?.nombre) window.eticomUsuario = yo.nombre;
     if (yo?.es_admin) boton("Usuarios", abrirUsuarios);
     if (yo) boton("Mi cuenta", () => abrirCuenta(yo));
     acciones.appendChild(salir);
@@ -95,7 +95,7 @@
         await funcion({ accion: "cambiar_usuario", nombre });
         await sb.auth.refreshSession();
         yo.nombre = nombre;
-        try { localStorage.setItem("firma", nombre); } catch (x) {}
+        window.eticomUsuario = nombre;
         return `Listo. Desde ahora entras como "${nombre}".`;
       });
     };
