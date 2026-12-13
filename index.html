@@ -453,7 +453,11 @@ async function openSolNew(){
   const digital=()=>f.sistema.value==="Digital";
   const upd=()=>{$("#exl").hidden=f.motivo.value==="Nuevo";if(digital())return;
     const y=num(f.des.value),n=parseInt(f.cavDes.value),t=parseInt(f.dientes.value);f.sep.value=y>0&&n>0&&t>0?(t*PITCH/n-y).toFixed(2):"";};
-  const sug=()=>{const c=sc.find(x=>x.id===f.cat.value),eje=num(f.eje.value),des=num(f.des.value);
+  // La flecha decide de qué lista salen las sugerencias; sin flecha, de la lista elegida
+  const listaSug=()=>{const fl=f.flecha.value,mty=f.cat.value==="flexo-mty";
+    const id=["7","10","11"].includes(fl)?(mty?"flexo-mty":"flexo-mx"):["13","14"].includes(fl)?"nilpeter-fa":fl==="16"?"mo":f.cat.value;
+    return sc.find(x=>x.id===id)};
+  const sug=()=>{const c=listaSug(),eje=num(f.eje.value),des=num(f.des.value);
     if(digital()){$("#sug").innerHTML="";$("#sughint").textContent="Digital y láser: cilindro de 152 dientes y separaciones fijas de 3 mm. Puedes cambiar las separaciones.";return}
     const o=parecidos(c,eje,des);
     $("#sughint").textContent=!(eje>0&&des>0)?"Captura las medidas para ver el herramental existente en "+c.label+".":o.length?"Herramental existente en "+c.label+" con medida parecida:":"No hay herramental en "+c.label+" con medida parecida (±5 mm).";
@@ -465,7 +469,7 @@ async function openSolNew(){
     f.dataset.dig=d?"1":"";upd();sug()};
   f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value);f.cavEje.value=f.cavDes.value=f.dientes.value="";modo()};
   f.sistema.onchange=modo;f.sistema.value=sysOf(f.cat.value);
-  f.addEventListener("input",e=>{upd();if(e.target.name==="eje"||e.target.name==="des")sug()});f.motivo.onchange=upd;modo();
+  f.addEventListener("input",e=>{upd();if(e.target.name==="eje"||e.target.name==="des"||e.target.name==="flecha")sug()});f.motivo.onchange=upd;modo();
   $("#ssave").onclick=async()=>{
     if(!f.reportValidity())return;const firma=f.firma.value.trim();lsSet("firma",firma);
     const nums=Object.keys(SOL).map(k=>parseInt(k.replace(/\D/g,""))||0);const folio="SOL-"+String(Math.max(0,...nums)+1).padStart(4,"0");
