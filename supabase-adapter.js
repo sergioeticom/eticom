@@ -221,6 +221,16 @@
     }
   };
 
+  // Envío de la solicitud por correo (función "correo" del servidor)
+  window.eticomCorreo = async cuerpo => {
+    const { data, error } = await sb.functions.invoke("correo", { body: cuerpo });
+    if (error) {
+      const detalle = await error.context?.json?.().catch(() => null);
+      throw new Error(detalle?.error || "no respondió el servicio de correo");
+    }
+    return data;
+  };
+
   const downloads = {
     async save({ filename, data }) {
       const a = document.createElement("a");

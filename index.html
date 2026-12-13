@@ -410,21 +410,38 @@ const TRAZABLES=["RECTANGULAR","CIRCULAR","CUADRO"];
 // "1/8" son pulgadas; "0.5 MM" milímetros; "N/A" y "90°" sin radio; otra cosa queda por confirmar
 function radioDe(esq){const t=String(esq||"").trim();if(/^(N\/A|90)/i.test(t))return 0;
   let m=t.match(/^([\d.]+)\s*mm/i);if(m)return +m[1];m=t.match(/^(\d+)\/(\d+)/);return m?m[1]/m[2]*25.4:null}
-async function bajarTrazo(r,error){
+// Valida la solicitud y entrega los datos para dibujar; si falta algo, avisa y regresa null
+function datosTrazo(r,error){
   const num=v=>parseFloat(String(v??"").replace(",","."));
   const w=num(r.eje),h=num(r.des),nx=parseInt(r.cavEje),ny=parseInt(r.cavDes),sy=num(r.sep),sx=num(r.sepEje??(r.sistema==="Digital"?3:3.175));
   const circ=r.forma==="CIRCULAR",radio=circ?0:radioDe(r.esq);
-  if(!TRAZABLES.includes(r.forma))return error("El trazo solo se dibuja para RECTANGULAR, CIRCULAR o CUADRO.");
-  if(!(w>0&&h>0&&nx>0&&ny>0&&sx>=0&&sy>=0))return error("Para el trazo faltan medidas, cavidades o separaciones (sin valores negativos).");
-  if(r.forma!=="RECTANGULAR"&&Math.abs(w-h)>0.001)return error("En CIRCULAR y CUADRO las medidas al eje y al desarrollo deben ser iguales.");
-  if(!circ&&!r.esq)return error("Elige las esquinas para dibujar el trazo.");
-  if(radio===null)return error(`No reconozco el radio de la esquina "${r.esq}".`);
-  if(radio>Math.min(w,h)/2)return error("El radio de la esquina es mayor que la mitad de la medida.");
+  if(!TRAZABLES.includes(r.forma))return void error("El trazo solo se dibuja para RECTANGULAR, CIRCULAR o CUADRO.");
+  if(!(w>0&&h>0&&nx>0&&ny>0&&sx>=0&&sy>=0))return void error("Para el trazo faltan medidas, cavidades o separaciones (sin valores negativos).");
+  if(r.forma!=="RECTANGULAR"&&Math.abs(w-h)>0.001)return void error("En CIRCULAR y CUADRO las medidas al eje y al desarrollo deben ser iguales.");
+  if(!circ&&!r.esq)return void error("Elige las esquinas para dibujar el trazo.");
+  if(radio===null)return void error(`No reconozco el radio de la esquina "${r.esq}".`);
+  if(radio>Math.min(w,h)/2)return void error("El radio de la esquina es mayor que la mitad de la medida.");
+  return {...r,w,h,nx,ny,sx,sy,circ,radio};
+}
+async function bajarTrazo(r,error){
+  const t=datosTrazo(r,error);if(!t)return;
+  try{verTrazo(await makeTrazo(t),`ETICOM_Trazo_${r.folio||"borrador"}_${t.w}x${t.h}.pdf`)}
+  catch(e){error("No se pudo generar el trazo: "+(e?.message||e))}
+}
+// Envía la solicitud por correo y regresa el resumen de lo que pasó
+async function enviarCorreo(r){
+  const firma=window.eticomUsuario||lsGet("firma")||"";
   try{
-    const data=await makeTrazo({...r,w,h,nx,ny,sx,sy,circ,radio});
-    const fname=`ETICOM_Trazo_${r.folio||"borrador"}_${w}x${h}.pdf`;
-    verTrazo(data,fname);
-  }catch(e){error("No se pudo generar el trazo: "+(e?.message||e))}
+    let trazo=null;const t=datosTrazo(r,()=>{});
+    if(t){const blob=await makeTrazo(t);trazo=await new Promise((ok,mal)=>{const l=new FileReader();l.onload=()=>ok(l.result.split(",")[1]);l.onerror=mal;l.readAsDataURL(blob)})}
+    const x=await window.eticomCorreo({folio:r.folio,trazo});
+    if(!x.configurado)return "Correo sin enviar: falta que Sistemas conecte Microsoft 365";
+    const partes=[x.enviados.length?"Correo enviado a: "+x.enviados.join(", "):"No se envió ningún correo"];
+    if(x.sinCorreo.length)partes.push("sin correo capturado: "+x.sinCorreo.join(", "));
+    if(x.errores.length)partes.push("falló: "+x.errores.join(", "));
+    if(x.enviados.length){const actual=SOL[r.folio]||r;await solSave(r.folio,{...actual,correo:{t:Date.now(),a:x.enviados},log:logAdd(actual,firma,partes.join(" · "))},`${r.folio}: correo enviado`,firma)}
+    return partes.join(" · ");
+  }catch(e){return "No se pudo enviar el correo: "+(e?.message||e)}
 }
 // Ventana con el trazo a la vista; se guarda solo si se pide
 function verTrazo(data,fname){
@@ -666,7 +683,7 @@ async function openSolNew(){
     const doc={folio,status:"En cotización",motivo:"Nuevo",cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
       cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),proveedor:elegidos().join(", "),notas:g("notas"),archivos,guias:[],created:Date.now(),
       log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
-    if(!await solSave(folio,doc,`${folio} creada`,firma)){boton.disabled=false;return}$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
+    if(!await solSave(folio,doc,`${folio} creada`,firma)){boton.disabled=false;return}$("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada. Enviando correo…`);const res=await enviarCorreo(doc);renderComp();toast(`${folio}: ${res}`)};
   $("#dlgNew").showModal();
 }
 async function openSol(id){
@@ -687,7 +704,7 @@ async function openSol(id){
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
   const btn={cot:"Guardar cotización",apr:"Aprobar compra",guia:"Agregar guía",reg:"Registrar en lista"}[acts];
-  $("#tfoot").innerHTML=`${!["Registrada en lista","Cancelada"].includes(r.status)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}${r.status==="En tránsito"?`<button class="btn s" id="srec">Marcar recibida</button>`:""}<button class="btn s" data-close>Cerrar</button>${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${btn?`<button class="btn p" id="sact">${btn}</button>`:""}`;
+  $("#tfoot").innerHTML=`${!["Registrada en lista","Cancelada"].includes(r.status)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}${r.status==="En tránsito"?`<button class="btn s" id="srec">Marcar recibida</button>`:""}<button class="btn s" data-close>Cerrar</button>${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${r.status==="En cotización"?`<button class="btn s" id="smail">${r.correo?"Reenviar correo":"Enviar correo"}</button>`:""}${btn?`<button class="btn p" id="sact">${btn}</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   if(f.gnum)f.gnum.oninput=()=>{const c=guessCarrier(f.gnum.value);if(c)f.gcar.value=c};
   const commit=async(patch,a)=>{const firma=fir();if(!firma)return;const cm=f.cm.value.trim();const doc={...r,...patch,log:logAdd(r,firma,a,cm)};if(await solSave(id,doc,`${r.folio}: ${a}`,firma)){$("#dlgTool").close();renderComp();toast(`${r.folio}: ${a}`)}};
@@ -698,6 +715,8 @@ async function openSol(id){
     catch(x){error("No se pudo subir: "+(x?.message||"error"))}};
   if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit({status:"Cancelada"},"Cancelada")};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
+  if($("#smail"))$("#smail").onclick=async e=>{if(r.correo&&!confirm("Esta solicitud ya se envió por correo. ¿Enviarla otra vez?"))return;
+    e.target.disabled=true;$("#aerr").textContent="Enviando correo…";const res=await enviarCorreo(r);$("#aerr").textContent=res;e.target.disabled=false;renderComp()};
   if($("#srec"))$("#srec").onclick=()=>commit({status:"Recibida",recibido:Date.now()},"Recibida");
   if($("#sact"))$("#sact").onclick=async()=>{
     if(acts==="reg"){const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
@@ -800,7 +819,7 @@ const firmaField=v=>{const u=window.eticomUsuario;return u?`<input type="hidden"
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cls=s=>"st-"+({"Disponible":"disp","En reposición / reparación":"rep","En tránsito":"tran","Baja":"baja"}[s]||"disp");
-const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)};
+const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),Math.max(2600,String(t).length*70))};
 const key=(c,no)=>c+"__"+no;
 const numOf=v=>{const m=String(v).match(/[\d.]+/);return m?parseFloat(m[0]):Infinity};
 const prodIdx=c=>c.headers.findIndex(h=>h.trim().startsWith("#"));
