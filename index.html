@@ -374,9 +374,16 @@ const trackUrl=g=>{const f=CARRIERS[g.carrier];return f?f(encodeURIComponent(g.n
 const catLabel=id=>(ALLCATS.find(c=>c.id===id)||{}).label||id||"";
 const sysOf=id=>/digital|laser/.test(id||"")?"Digital":"Flexográfico";
 function sols(){return Object.entries(SOL).map(([id,r])=>({id,...r})).sort((a,b)=>b.created-a.created)}
-function optsFor(y){const out=[];if(!(y>0))return out;const inv={};cyl().filter(c=>c.tot>0).forEach(c=>(inv[c.t]=inv[c.t]||[]).push(c));
-  for(let t=64;t<=200;t++){const rep=t*PITCH;for(let n=1;n<=Math.floor(rep/y);n++){const gap=rep/n-y;if(gap>=2&&gap<=5)out.push({t,n,gap,have:inv[t]||[],std:gap>=3&&gap<=4.7})}}
-  return out.sort((a,b)=>(b.std-a.std)||((b.have.length?1:0)-(a.have.length?1:0))||Math.abs(a.gap-3.85)-Math.abs(b.gap-3.85))}
+// Herramental que ya existe en UNA lista, con medida parecida (±5 mm) a la que se cotiza
+function parecidos(c,eje,des){
+  if(!c||!(eje>0)||!(des>0))return [];
+  const col=re=>c.headers.findIndex(h=>re.test(h));
+  const iM=col(/^Medida$/),iE=col(/^Eje$/),iD=col(/^(Des|Desarrollo)$/),iT=col(/^(Dts|Dientes|TH)$/),iP=col(/^# Prod$|^#$/);
+  return tools(c).map(t=>{const m=String(t.vals[iM]||"").replace(/,/g,".").match(/([\d.]+)\s*[xX]\s*([\d.]+)/);if(!m||t.status==="Baja")return null;
+    const de=Math.abs(+m[1]-eje),dd=Math.abs(+m[2]-des);if(!(de<=5&&dd<=5))return null;
+    return {no:t.no,medida:t.vals[iM],cavEje:t.vals[iE]||"",cavDes:t.vals[iD]||"",dientes:t.vals[iT]||"",prod:t.vals[iP]||"",status:t.status,dif:de+dd}})
+    .filter(Boolean).sort((a,b)=>a.dif-b.dif).slice(0,10);
+}
 let compA="";
 const ALERTAS=[["atrasado","Atrasados"],["responsable","Sin responsable o suplente"],["fecha","Sin fecha"],["quieto","Sin movimiento"]];
 const abierto=r=>!["Recibida","Registrada en lista","Cancelada"].includes(r.status);
@@ -425,10 +432,12 @@ async function openSolNew(){
    <label>Esquinas<select name="esq" required><option value="">Elige…</option>${ESQ.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>
    <label>Flecha<select name="flecha" required><option value="">Elige…</option>${FLECHAS.map(o=>`<option>${o}</option>`).join("")}</select></label>
    <div class="sec-t">Distorsión: cavidades y dientes</div>
-   <div class="sug" id="sug"><span class="hint" style="color:var(--muted)">Captura la medida al desarrollo para ver opciones.</span></div>
+   <p class="hint" id="sughint" style="color:var(--muted);grid-column:1/-1;margin:0"></p>
+   <div class="sug" id="sug"></div>
    <label>Cavidades al eje<input name="cavEje" inputmode="numeric" required></label>
    <label>Cavidades al desarrollo<input name="cavDes" inputmode="numeric" required></label>
    <label>Dientes<input name="dientes" inputmode="numeric" required></label>
+   <label id="sejl" hidden>Separación al eje (mm)<input name="sepEje" inputmode="decimal"></label>
    <label>Separación al desarrollo (mm)<input name="sep" readonly placeholder="Se calcula sola"></label>
    ${segCampos()}
    <div class="sec-t">Cliente y proveedor</div>
@@ -440,13 +449,23 @@ async function openSolNew(){
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="ssave">Enviar a cotización</button>`;
   const f=$("#sf");
-  const upd=()=>{const y=parseFloat(f.des.value),n=parseInt(f.cavDes.value),t=parseInt(f.dientes.value);
-    f.sep.value=y>0&&n>0&&t>0?(t*PITCH/n-y).toFixed(2):"";$("#exl").hidden=f.motivo.value==="Nuevo";};
-  const sug=()=>{const y=parseFloat(f.des.value);const o=optsFor(y).slice(0,12);
-    $("#sug").innerHTML=y>0?(o.length?o.map(x=>`<button type="button" class="${x.std?"ok":""}" data-n="${x.n}" data-t="${x.t}">${x.n} cav · ${x.t} dts · ${x.gap.toFixed(2)} mm ${x.have.length?"· ✓ cilindro":"· sin cilindro"}</button>`).join(""):`<span class="hint">No hay opciones entre 2 y 5 mm.</span>`):`<span class="hint" style="color:var(--muted)">Captura la medida al desarrollo para ver opciones.</span>`;
-    $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{f.cavDes.value=b.dataset.n;f.dientes.value=b.dataset.t;upd()})};
-  f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value)};f.sistema.value=sysOf(f.cat.value);
-  f.addEventListener("input",e=>{upd();if(e.target.name==="des")sug()});f.motivo.onchange=upd;
+  const num=v=>parseFloat(String(v).replace(",","."));
+  const digital=()=>f.sistema.value==="Digital";
+  const upd=()=>{$("#exl").hidden=f.motivo.value==="Nuevo";if(digital())return;
+    const y=num(f.des.value),n=parseInt(f.cavDes.value),t=parseInt(f.dientes.value);f.sep.value=y>0&&n>0&&t>0?(t*PITCH/n-y).toFixed(2):"";};
+  const sug=()=>{const c=sc.find(x=>x.id===f.cat.value),eje=num(f.eje.value),des=num(f.des.value);
+    if(digital()){$("#sug").innerHTML="";$("#sughint").textContent="Digital y láser: cilindro de 152 dientes y separaciones fijas de 3 mm. Puedes cambiar las separaciones.";return}
+    const o=parecidos(c,eje,des);
+    $("#sughint").textContent=!(eje>0&&des>0)?"Captura las medidas para ver el herramental existente en "+c.label+".":o.length?"Herramental existente en "+c.label+" con medida parecida:":"No hay herramental en "+c.label+" con medida parecida (±5 mm).";
+    $("#sug").innerHTML=o.map((x,i)=>`<button type="button" class="${x.dif<0.01?"ok":""}" data-i="${i}">No. ${esc(x.no)} · ${esc(x.medida)} · ${esc(x.cavEje||"–")}×${esc(x.cavDes||"–")} cav · ${esc(x.dientes||"–")} dts${x.prod?" · # "+esc(x.prod):""} · ${esc(x.status)}</button>`).join("");
+    $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
+  // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
+  const modo=()=>{const d=digital();$("#sejl").hidden=!d;f.sepEje.required=f.sep.required=d;f.sep.readOnly=!d;f.dientes.readOnly=d;
+    if(d){f.dientes.value="152";f.sepEje.value="3";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sepEje.value="";f.sep.value=""}
+    f.dataset.dig=d?"1":"";upd();sug()};
+  f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value);f.cavEje.value=f.cavDes.value=f.dientes.value="";modo()};
+  f.sistema.onchange=modo;f.sistema.value=sysOf(f.cat.value);
+  f.addEventListener("input",e=>{upd();if(e.target.name==="eje"||e.target.name==="des")sug()});f.motivo.onchange=upd;modo();
   $("#ssave").onclick=async()=>{
     if(!f.reportValidity())return;const firma=f.firma.value.trim();lsSet("firma",firma);
     const nums=Object.keys(SOL).map(k=>parseInt(k.replace(/\D/g,""))||0);const folio="SOL-"+String(Math.max(0,...nums)+1).padStart(4,"0");
@@ -455,7 +474,7 @@ async function openSolNew(){
       catch(e){$("#serr2").textContent="No se pudo subir el PDF: "+(e?.message||e?.code||"error");return}}
     const g=n=>f[n].value.trim();
     const doc={folio,status:"En cotización",motivo:g("motivo"),cat:g("cat"),sistema:g("sistema"),existente:g("existente"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),
-      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?+g("sep"):null,cliente:g("cliente"),vendedor:g("vendedor"),producto:g("producto"),responsable:g("responsable"),suplente:g("suplente"),promesa:g("promesa"),paso:g("paso"),proveedor:g("proveedor"),envio:g("envio"),notas:g("notas"),trazo,guias:[],created:Date.now(),
+      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:digital()?num(g("sepEje")):null,cliente:g("cliente"),vendedor:g("vendedor"),producto:g("producto"),responsable:g("responsable"),suplente:g("suplente"),promesa:g("promesa"),paso:g("paso"),proveedor:g("proveedor"),envio:g("envio"),notas:g("notas"),trazo,guias:[],created:Date.now(),
       log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
     if(!await solSave(folio,doc,`${folio} creada`,firma))return;$("#dlgNew").close();compF="";renderComp();toast(`${folio} enviada a cotización`)};
   $("#dlgNew").showModal();
@@ -463,7 +482,7 @@ async function openSolNew(){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Motivo",r.motivo+(r.existente?` (actual: ${r.existente})`:"")],["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Cliente",r.cliente],["Vendedor",r.vendedor],["Producto",r.producto],["Proveedor",r.proveedor],["Envío",r.envio],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Orden de compra",r.oc||"—"],["Responsable",r.responsable],["Suplente",r.suplente],["Fecha prometida",fdia(prometido(r))],["Siguiente paso",r.paso],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Motivo",r.motivo+(r.existente?` (actual: ${r.existente})`:"")],["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Cliente",r.cliente],["Vendedor",r.vendedor],["Producto",r.producto],["Proveedor",r.proveedor],["Envío",r.envio],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Orden de compra",r.oc||"—"],["Responsable",r.responsable],["Suplente",r.suplente],["Fecha prometida",fdia(prometido(r))],["Siguiente paso",r.paso],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const acts={"En cotización":"cot","Cotizada":"apr","Compra aprobada":"guia","En tránsito":"guia","Recibida":"reg"}[r.status];
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${r.trazo?`<p><a href="/_blob/${esc(r.trazo.id)}" target="_blank" rel="noopener" style="color:var(--info);font-weight:700">📄 Ver PDF del trazo (${esc(r.trazo.name)})</a></p>`:""}
@@ -492,6 +511,7 @@ async function openSol(id){
   if($("#sact"))$("#sact").onclick=async()=>{
     if(acts==="reg"){const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
       const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
+        if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+"MM";if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return r.sepEje!=null?r.sep+"MM":r.sep.toFixed(3);
         if(/^Cliente$/i.test(h))return r.cliente;if(/^Vendedor$/i.test(h))return r.vendedor;if(isObs(h))return `${r.motivo} · ${r.folio}${r.producto?" · "+r.producto:""}`;return null};
       pv.folio=r.folio;pv.onSaved=async(cc,no,firma2)=>{const doc={...r,status:"Registrada en lista",toolRef:key(cc.id,no),toolNo:no,log:logAdd(r,firma2,`Registrada en ${cc.label} No. ${no}`)};await solSave(id,doc,`${r.folio} registrada en lista`,firma2);renderComp()};
       $("#dlgTool").close();await formFor(c,pv);$("#dlgNew").showModal();return}
