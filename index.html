@@ -593,7 +593,7 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
 /* Opciones fijas para captura (se actualizan a pedido de Sergio, no son catálogo editable) */
 const FORMAS=["RECTANGULAR","IRREGULAR","CIRCULAR","OVALO","CIRC-IRREG","C/INT","CUADRO","TRIANGULAR","PLECA","HOJA CARTA","HOJEADOR"];
-const ESQ=["N/A","90°","1/69","1/64","3/64","1/32","1/16","9/64","3/32","11/64","1/9","1/8","3/16","1/4","9/32","3/8","13",
+const ESQ=["1/8","N/A","90°","1/69","1/64","3/64","1/32","1/16","9/64","3/32","11/64","1/9","3/16","1/4","9/32","3/8","13",
 "0.25 MM","0.5 MM","1 MM","1.5 MM","2 MM","3 MM","4 MM","5 MM","7 MM","8 MM"];
 const FLECHAS=["7","10","11","13","14","16"];
 const FIXED=h=>/^ETICOM\s*\/\s*DL$/i.test(h)?["ETICOM","DIGITAL LABEL"]:h==="Tipo de cilindro"?["Regular","Quick Change"]:h==="Forma"?FORMAS:/^(Esquinas|Ángulo)/.test(h)?ESQ:h==="Flecha"?FLECHAS:null;
