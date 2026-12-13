@@ -464,7 +464,11 @@ async function openSolNew(){
     $("#sug").innerHTML=o.map((x,i)=>`<button type="button" class="${x.dif<0.01?"ok":""}" data-i="${i}">No. ${esc(x.no)} · ${esc(x.medida)} · ${esc(x.cavEje||"–")}×${esc(x.cavDes||"–")} cav · ${esc(x.dientes||"–")} dts${x.prod?" · # "+esc(x.prod):""} · ${esc(x.status)}</button>`).join("");
     $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
   // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
-  const modo=()=>{const d=digital();f.sep.required=d;f.sepEje.value=d?"3":"3.175";f.sep.readOnly=!d;f.dientes.readOnly=d;
+  const flechas=()=>{const d=digital(),id=f.cat.value,antes=f.flecha.value;
+    const ops=d?["13"]:["7","10","11","14","16"];
+    f.flecha.innerHTML=(d?"":'<option value="">Elige…</option>')+ops.map(o=>`<option>${o}</option>`).join("");
+    f.flecha.value=d?"13":id==="nilpeter-fa"?"14":id==="mo"?"16":["7","10","11"].includes(antes)?antes:"";};
+  const modo=()=>{const d=digital();flechas();f.sep.required=d;f.sepEje.value=d?"3":"3.175";f.sep.readOnly=!d;f.dientes.readOnly=d;
     if(d){f.dientes.value="152";f.sep.value="3"}else if(f.dataset.dig){f.dientes.value="";f.sep.value=""}
     f.dataset.dig=d?"1":"";upd();sug()};
   f.cat.onchange=()=>{f.sistema.value=sysOf(f.cat.value);f.cavEje.value=f.cavDes.value=f.dientes.value="";modo()};
@@ -601,6 +605,8 @@ const FORMAS=["RECTANGULAR","IRREGULAR","CIRCULAR","OVALO","CIRC-IRREG","C/INT",
 const ESQ=["1/8","N/A","90°","1/69","1/64","3/64","1/32","1/16","9/64","3/32","11/64","1/9","3/16","1/4","9/32","3/8","13",
 "0.25 MM","0.5 MM","1 MM","1.5 MM","2 MM","3 MM","4 MM","5 MM","7 MM","8 MM"];
 const FLECHAS=["7","10","11","13","14","16"];
+// Flechas que admite cada lista: 13 es exclusiva de digital y láser, 14 de Nilpeter/FA y 16 de MO
+const flechasDe=id=>/digital|laser/.test(id)?["13"]:id==="nilpeter-fa"?["14"]:id==="mo"?["16"]:["7","10","11"];
 const FIXED=h=>/^ETICOM\s*\/\s*DL$/i.test(h)?["ETICOM","DIGITAL LABEL"]:h==="Tipo de cilindro"?["Regular","Quick Change"]:h==="Forma"?FORMAS:/^(Esquinas|Ángulo)/.test(h)?ESQ:h==="Flecha"?FLECHAS:null;
 let CATS=[],cur=null,overrides={},meta={},db=null,user=null,me=null,sortK=null,sortD=1,page=0,names={};
 const START=new Date(2026,11,11);
@@ -695,8 +701,8 @@ async function formFor(c,preset){
     if(i===0)return "";
     if(i===pi)return `<label>${esc(HELP[h]?h+" · "+HELP[h]:h)}<input name="h${i}" required></label>`;
     if(/^(HOT STAMPING|EMBOSS|DEBOSS|HÍBRIDA)$/.test(h))return `<label>${esc(h)}<select name="h${i}"><option value="">No</option><option value="X">Sí (X)</option></select></label>`;
-    const fx=FIXED(h);
-    if(fx)return `<label>${esc(h)}<select name="h${i}" required><option value="">Elige…</option>${fx.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>`;
+    const fx=h==="Flecha"?flechasDe(c.id):FIXED(h);
+    if(fx)return `<label>${esc(h)}<select name="h${i}" required>${h==="Flecha"&&fx.length===1?"":`<option value="">Elige…</option>`}${fx.map(o=>`<option>${esc(o)}</option>`).join("")}</select></label>`;
     if(isObs(h))return `<label class="w">${esc(h)}<textarea name="h${i}" rows="2"></textarea></label>`;
     const list=opts(i).length<=40&&!/^(Medida|Cliente|Vendedor)$/.test(h)?"":"";
     const ph=h==="Medida"?"ancho X largo (mm), ej. 50 X 100":"";
