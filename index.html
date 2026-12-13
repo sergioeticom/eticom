@@ -84,8 +84,11 @@ dialog::backdrop{background:rgba(19,21,28,.55)}
 .cp:hover{border-color:var(--orange)}.cp b{display:block;font-size:16px}.cp small{color:var(--muted)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
-.form label.w{grid-column:1/-1}
+.form label.w,.form div.w{grid-column:1/-1}
 .form .hint{font-weight:400;font-size:12px}
+.chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}
+.form label.chk{flex-direction:row;align-items:center;gap:10px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:44px;font-size:14px;color:var(--ink);cursor:pointer}
+.chk input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--orange)}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .kv div{background:var(--alt);border-radius:8px;padding:10px 12px}.kv small{display:block;color:var(--muted);font-size:12px}.kv b{word-break:break-word}
 .log{list-style:none;padding:0;margin:8px 0 0;font-size:13px;color:var(--muted)}.log li{padding:6px 0;border-top:1px solid var(--line)}
@@ -322,10 +325,10 @@ function editarProv(id){
   const p=PROV[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
   d.innerHTML=`<div class="dh"><h3>${id?"Editar proveedor":"Nuevo proveedor"}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
    <label class="w">Nombre<input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></label>
-   <div class="w"><b style="font-size:13px">Surte</b><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">${SURTE.map(x=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""} style="width:auto;min-height:0">${esc(x)}</label>`).join("")}</div></div>
-   <label class="w">Correos para solicitudes <span class="hint">uno por renglón</span><textarea name="correos" rows="4">${esc((p.correos||[]).join("\n"))}</textarea></label>
+   <div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>
+   <label class="w">Correos para solicitudes (uno por renglón)<textarea name="correos" rows="4" placeholder="ventas@proveedor.com">${esc((p.correos||[]).join("\n"))}</textarea></label>
    <label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${p.activo===false?"selected":""}>Inactivo</option></select></label>
-   <button class="btn p">Guardar proveedor</button></form><p class="err"></p></div>`;
+   <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar proveedor</button></div></form><p class="err"></p></div>`;
   document.body.appendChild(d);
   d.querySelector(".dh button").onclick=()=>d.close();d.onclose=()=>d.remove();
   const f=d.querySelector("form"),error=m=>d.querySelector(".err").textContent=m;
@@ -548,7 +551,7 @@ async function openSolNew(){
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<input name="vendedor"></label>
    <label class="w">Producto / descripción<input name="producto"></label>
-   <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o dos</span><div id="sprov" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">${proveedoresDe("Suajes").map(x=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="prov" value="${esc(x.nombre)}" style="width:auto;min-height:0">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
+   <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o dos</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
    <label>Envío<select name="envio"><option>Directo desde EE. UU.</option><option>Vía distribuidor Querétaro</option><option>Otro</option></select></label>
    <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
