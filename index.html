@@ -519,6 +519,22 @@ async function logoBlanco(){
   g.putImageData(d,0,0);return {url:c.toDataURL("image/png"),prop:c.height/c.width};
 }
 // PDF "Trazo de suaje" para el proveedor: datos a la izquierda; figura, rollo y formación a la derecha.
+// Vista previa de la solicitud antes de registrarla; regresa true si se confirma
+function vistaPrevia(data){
+  return new Promise(ok=>{
+    const url=URL.createObjectURL(data),d=document.createElement("dialog");
+    d.style.cssText="width:min(920px,96vw);max-width:96vw";
+    d.innerHTML=`<div class="dh"><h3>Así se verá la solicitud</h3><button type="button" aria-label="Cerrar">×</button></div>
+     <div class="db"><iframe title="Vista previa de la solicitud" src="${url}#navpanes=0&view=FitH" style="width:100%;height:66vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe></div>
+     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:0 16px 16px"><button type="button" class="btn s">Cambiar</button><button type="button" class="btn p">Confirmar y enviar</button></div>`;
+    document.body.appendChild(d);
+    let si=false;
+    d.querySelector(".dh button").onclick=d.querySelector("button.s").onclick=()=>d.close();
+    d.querySelector("button.p").onclick=()=>{si=true;d.close()};
+    d.onclose=()=>{URL.revokeObjectURL(url);d.remove();ok(si)};
+    d.showModal();
+  });
+}
 async function makeTrazo(t){
   await loadJs("lib/jspdf.umd.min.js");const {jsPDF}=window.jspdf,logo=await logoBlanco();
   const {w,h,nx,ny,sx,sy,circ,radio}=t,doc=new jsPDF({unit:"mm",format:"letter",orientation:"landscape",compress:true});
@@ -874,6 +890,8 @@ async function openSolNew(){
     const g=n=>f[n].value.trim();
     const doc={cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
       cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),notas:g("notas"),tipoSuaje:g("tipoSuaje"),acabado:g("acabado"),aplicacion:g("aplicacion")};
+    try{if(!await vistaPrevia(await makeSolicitudPdf({...doc,folio:"Se asigna al enviar"}))){boton.disabled=false;return}}
+    catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo generar la vista previa: "+(e?.message||e);return}
     let folio;
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
