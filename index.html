@@ -481,25 +481,46 @@ function verTrazo(data,fname,titulo="Trazo de suaje"){
 function esquema(eje,des){
   const c=document.createElement("canvas");c.width=1280;c.height=800;const g=c.getContext("2d");g.scale(2,2);
   const f=v=>String(Math.round(v*1000)/1000);
-  g.fillStyle="#fff";g.fillRect(0,0,640,400);g.lineWidth=2;g.strokeStyle="#1a1d26";
-  // Rollo y banda
-  g.beginPath();g.moveTo(130,110);g.lineTo(610,110);g.lineTo(610,350);g.lineTo(130,350);g.stroke();
-  g.beginPath();g.ellipse(130,110,100,24,0,0,Math.PI*2);g.stroke();
-  g.beginPath();g.ellipse(130,110,22,6,0,0,Math.PI*2);g.fillStyle="#1a1d26";g.fill();
-  g.beginPath();g.moveTo(30,110);g.lineTo(30,350);g.ellipse(130,350,100,24,0,Math.PI,0,true);g.stroke();
-  // Sentido de la salida
-  g.fillStyle="#d3302f";g.beginPath();g.moveTo(300,22);g.lineTo(540,22);g.lineTo(540,10);g.lineTo(600,39);g.lineTo(540,68);g.lineTo(540,56);g.lineTo(300,56);g.closePath();g.fill();
-  g.fillStyle="#fff";g.font="bold 17px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText("SENTIDO DE LA SALIDA",425,39);
-  // Etiqueta, siempre rectangular y en proporción
-  const k=Math.min(200/des,170/eje),w=des*k,h=eje*k,x=390-w/2,y=246-h/2;
-  g.strokeStyle="#e05a2b";g.lineWidth=4;g.beginPath();g.roundRect(x,y,w,h,8);g.stroke();
-  // Cotas
-  g.strokeStyle=g.fillStyle="#1a1d26";g.lineWidth=1.5;
-  const linea=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);
+  const deg=(x1,y1,x2,y2,paradas)=>{const d=g.createLinearGradient(x1,y1,x2,y2);paradas.forEach(([p,col])=>d.addColorStop(p,col));return d};
+  const sombra=(col,blur,x,y)=>{g.shadowColor=col;g.shadowBlur=blur*2;g.shadowOffsetX=x*2;g.shadowOffsetY=y*2};
+  const elipse=(x,y,rx,ry,relleno,borde)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fillStyle=relleno;g.fill();if(borde){g.strokeStyle=borde;g.lineWidth=1;g.stroke()}};
+  const redondo=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r)};
+  g.fillStyle=deg(0,0,0,400,[[0,"#ffffff"],[1,"#eef0f5"]]);g.fillRect(0,0,640,400);
+  const cx=128,rx=100,ry=30,T=112,B=318,arriba=T+ry,abajo=B+ry,fin=608;
+  // Sombra en el piso
+  g.save();sombra("rgba(26,29,38,.28)",18,6,10);elipse(cx,B+4,rx-4,ry-2,"#c9ccd6");g.restore();
+  // Cuerpo del rollo
+  g.beginPath();g.moveTo(cx-rx,T);g.lineTo(cx-rx,B);g.ellipse(cx,B,rx,ry,0,Math.PI,0,true);g.lineTo(cx+rx,T);g.closePath();
+  g.fillStyle=deg(cx-rx,0,cx+rx,0,[[0,"#aeb3bf"],[0.22,"#f4f5f8"],[0.45,"#ffffff"],[0.8,"#d9dce4"],[1,"#a7acb9"]]);g.fill();g.strokeStyle="#9a9fac";g.lineWidth=1;g.stroke();
+  // Tapa con las capas de papel y el centro de cartón
+  elipse(cx,T,rx,ry,deg(cx-rx,T-ry,cx+rx,T+ry,[[0,"#ffffff"],[1,"#dfe2e9"]]),"#9a9fac");
+  for(let i=1;i<=7;i++){g.beginPath();g.ellipse(cx,T,rx-i*9,ry-i*2.7,0,0,Math.PI*2);g.strokeStyle="rgba(120,126,140,.28)";g.stroke()}
+  elipse(cx,T,30,9.5,deg(cx-30,T,cx+30,T,[[0,"#8a6640"],[0.5,"#d2a877"],[1,"#a67c4e"]]));
+  elipse(cx,T+1,20,6,deg(cx,T-6,cx,T+8,[[0,"#2b1f14"],[1,"#7a5a3a"]]));
+  // Banda que sale del rollo
+  const banda=()=>{g.beginPath();g.moveTo(cx,arriba);g.lineTo(fin,arriba);g.quadraticCurveTo(fin+16,(arriba+abajo)/2,fin,abajo);g.lineTo(cx,abajo);g.closePath()};
+  g.save();sombra("rgba(26,29,38,.22)",14,4,10);banda();g.fillStyle="#fbfbfd";g.fill();g.restore();
+  banda();g.fillStyle=deg(cx,0,fin+12,0,[[0,"#cfd3dd"],[0.14,"#ffffff"],[0.86,"#f7f8fb"],[1,"#d5d8e1"]]);g.fill();g.strokeStyle="#b4b9c6";g.stroke();
+  // Etiquetas, siempre rectangulares y en proporción
+  const k=Math.min(176/des,138/eje),w=des*k,h=eje*k,x=388-w/2,y=265-h/2,hueco=Math.max(8,3*k),r=Math.min(10,w/5,h/5);
+  g.save();banda();g.clip();
+  for(const n of [-3,-2,-1,1,2,3]){const xn=x+n*(w+hueco);if(xn<cx+34||xn+w>fin-10)continue;
+    redondo(xn,y,w,h,r);g.fillStyle="rgba(224,90,43,.07)";g.fill();g.setLineDash([5,4]);g.strokeStyle="rgba(224,90,43,.45)";g.lineWidth=1.5;g.stroke();g.setLineDash([])}
+  g.restore();
+  g.save();sombra("rgba(224,90,43,.35)",10,2,5);redondo(x,y,w,h,r);g.fillStyle="#fff";g.fill();g.restore();
+  redondo(x,y,w,h,r);g.fillStyle=deg(x,y,x+w,y+h,[[0,"#fff7f2"],[1,"#ffd9c6"]]);g.fill();g.strokeStyle="#e05a2b";g.lineWidth=3;g.stroke();
+  // Medidas
+  const linea=(x1,y1,x2,y2)=>{g.strokeStyle=g.fillStyle="#1a1d26";g.lineWidth=1.4;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const a=Math.atan2(y2-y1,x2-x1);
     for(const [px,py,d] of [[x1,y1,a],[x2,y2,a+Math.PI]]){g.beginPath();g.moveTo(px,py);g.lineTo(px+9*Math.cos(d-0.4),py+9*Math.sin(d-0.4));g.lineTo(px+9*Math.cos(d+0.4),py+9*Math.sin(d+0.4));g.closePath();g.fill()}};
-  linea(x,y-14,x+w,y-14);linea(x+w+14,y,x+w+14,y+h);
-  g.font="bold 18px Arial";g.fillText(f(des)+" mm Desarrollo",390,y-27);
-  g.save();g.translate(x+w+30,246);g.rotate(-Math.PI/2);g.fillText(f(eje)+" mm Eje",0,0);g.restore();
+  const rotulo=(texto,px,py,giro)=>{g.save();g.translate(px,py);g.rotate(giro);g.font="bold 15px Arial";const an=g.measureText(texto).width+18;
+    sombra("rgba(26,29,38,.2)",4,0,2);redondo(-an/2,-12,an,24,12);g.fillStyle="#1a1d26";g.fill();g.shadowColor="transparent";g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.fillText(texto,0,1);g.restore()};
+  linea(x,y-12,x+w,y-12);linea(x+w+12,y,x+w+12,y+h);
+  rotulo(f(des)+" mm Desarrollo",x+w/2,y-28,0);rotulo(f(eje)+" mm Eje",x+w+30,y+h/2,-Math.PI/2);
+  // Sentido de la salida
+  const flecha=dy=>{g.beginPath();g.moveTo(286,30+dy);g.lineTo(536,30+dy);g.lineTo(536,16+dy);g.lineTo(596,46+dy);g.lineTo(536,76+dy);g.lineTo(536,62+dy);g.lineTo(286,62+dy);g.closePath()};
+  g.save();sombra("rgba(26,29,38,.25)",8,2,5);flecha(5);g.fillStyle="#8f1d1c";g.fill();g.restore();
+  flecha(0);g.fillStyle=deg(0,16,0,76,[[0,"#f4605c"],[1,"#c4282a"]]);g.fill();
+  g.fillStyle="#fff";g.font="bold 17px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText("SENTIDO DE LA SALIDA",420,47);
   return c;
 }
 // Logo en blanco para la franja roja del trazo
@@ -801,6 +822,9 @@ async function openSolNew(){
    <label>Flecha<select name="flecha" required><option value="">Elige…</option>${FLECHAS.map(o=>`<option>${o}</option>`).join("")}</select></label>
    <label>Nivel de corte<select name="nivel" required><option value="">Elige…</option><option>Medio</option><option>Completo</option></select></label>
    <label>Material<select name="material" required>${materiales().filter(m=>m.activo!==false).map(m=>`<option>${esc(m.nombre)}</option>`).join("")}</select></label>
+   <label>Acabado<select name="acabado" required>${opciones("acabados")}</select></label>
+   <label>Tipo de aplicación<select name="aplicacion" required>${opciones("aplicaciones")}</select></label>
+   <label>Tipo de suaje<select name="tipoSuaje" required>${opciones("tipos_suaje")}</select></label>
    <p class="hint" id="sughint" style="color:var(--muted);grid-column:1/-1;margin:0"></p>
    <div class="sug" id="sug"></div>
    <label>Cavidades al eje<input name="cavEje" inputmode="numeric" required></label>
@@ -808,9 +832,6 @@ async function openSolNew(){
    <label>Dientes<input name="dientes" inputmode="numeric" required></label>
    <label>Separación al desarrollo (mm)<input name="sep" readonly placeholder="Se calcula sola"></label>
    <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
-   <label>Tipo de suaje<select name="tipoSuaje" required>${opciones("tipos_suaje")}</select></label>
-   <label>Acabado<select name="acabado" required>${opciones("acabados")}</select></label>
-   <label>Tipo de aplicación<select name="aplicacion" required>${opciones("aplicaciones")}</select></label>
    <div class="w"><b style="font-size:13px">Posición en el rollo</b><div id="esq-rollo" style="max-width:430px"></div></div>
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
