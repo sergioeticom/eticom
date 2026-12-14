@@ -41,7 +41,8 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 ## Lectura de cotizaciones (14 dic 2026)
 - Se pueden arrastrar correos .msg de Outlook (tambien .eml, .pdf, .txt). El archivo no se guarda.
 - Al leer una cotizacion se toma el precio y se cruza contra lo solicitado. El cruce solo se muestra en pantalla.
-- Probado con un ejemplo de Cocker (CRD Flexo). Falta un ejemplo de Rotometrics y uno con descuentos.
+- Probado con un ejemplo de Cocker (CRD Flexo) y con la cotización Q-580093 de Rotometrics. Falta uno con descuentos.
+- El cruce solo muestra "Tú pediste" y "Ellos cotizan", sin marcar coincide/distinto. En Rotometrics: material = Capa 2; cavidades = "Número al Ancho" y "Número al Desarrollo"; separaciones = "Espacio al Ancho" y "Espacio al avance".
 - Hecho (sql/10): catalogos de tipo de suaje, acabado y tipo de aplicacion; esquema del rollo; PDF de trazo y Excel para proveedor. Sin codigo de cliente, consecutivo, producto, disenador ni correccion; sin forma de envio.
 - CRD Flexo es el distribuidor de Kocher + Beck: sus correos estan en ese proveedor.
 - Falta: dar de alta los materiales, envio de correos (ultima etapa).

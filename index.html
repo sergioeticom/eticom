@@ -982,7 +982,7 @@ async function openSol(id){
       <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
-   ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
+   ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Tú pediste</th><th>Ellos cotizan</th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td></tr>`).join("")}</tbody></table>`:""}
    ${!TRAZABLES.includes(r.forma)?`<p style="margin:6px 0 12px;font-size:13px"><b>Trazo de suaje:</b> <span id="disnom">Buscando…</span></p>`:""}
    ${st==="Pedido enviado"&&elegida&&!elegida.numero?`<div class="form" style="margin-bottom:10px"><label>No. de cotización del proveedor<input id="numcot" value="${esc(elegida.numero||"")}"></label></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
@@ -1041,8 +1041,7 @@ async function openSol(id){
         const p=det.total?{precio:String(det.total),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         COTEJOS[id]=cotejarCotizacion(texto,r);
-        const distinto=COTEJOS[id].some(x=>x.ok===false);
-        const nota=p?(distinto?"Precio leído del correo. Ojo: hay datos distintos a lo solicitado.":"Precio leído del correo o PDF. Revísalo antes de confirmar."):c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
+        const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
         const previa=cots[0];

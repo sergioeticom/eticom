@@ -136,31 +136,37 @@
 
   // Compara lo cotizado con lo que se pidió. Las medidas en pulgadas se pasan a milímetros.
   window.cotejarCotizacion = (texto, r) => {
-    const t = texto.replace(/[ \t]+/g, " ");
+    const t = texto.replace(/\s+/g, " "); // en el PDF cada celda puede venir en su propio renglón
     const dato = re => t.match(re)?.slice(1);
     const aMm = v => { if (!v) return null; const n = numero(v[0]); return /"|”|in|pulg/i.test(v[1] || "") ? n * 25.4 : n; };
     const medida = etiqueta => aMm(dato(new RegExp(etiqueta + "\\s*:?\\s*([\\d.,]+)\\s*(\"|”|mm|in|pulg)?", "i")));
     const mm = v => `${Math.round(v * 100) / 100} mm`, filas = [];
-    const fila = (nombre, pedido, cotizado, ok) => { if (pedido !== "" && pedido != null) filas.push({ nombre, pedido, cotizado: cotizado ?? "No viene", ok: cotizado == null ? null : ok }); };
-    const num = (nombre, pedido, v, tolerancia) => fila(nombre, pedido == null || pedido === "" ? "" : mm(+pedido), v == null ? null : mm(v), Math.abs(v - +pedido) <= tolerancia);
+    // Solo se muestran los dos datos, sin calificarlos: la persona decide si la diferencia importa
+    const fila = (nombre, pedido, cotizado) => { if (pedido !== "" && pedido != null) filas.push({ nombre, pedido, cotizado: cotizado ?? "No viene" }); };
+    const num = (nombre, pedido, v) => fila(nombre, pedido == null || pedido === "" ? "" : mm(+pedido), v == null ? null : mm(v));
     let eje = medida("medida al eje"), des = medida("medida al desarrollo");
     if (eje == null && des == null) { // Rotometrics escribe la medida como "181.2 X 184.6"
       const pares = [...t.matchAll(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/gi)].map(m => [+m[1], +m[2]]);
       const par = pares.find(p => Math.abs(p[0] - +r.eje) <= 0.1 && Math.abs(p[1] - +r.des) <= 0.1) || pares.find(p => /\./.test(p.join(" ")));
       if (par) [eje, des] = par;
     }
-    num("Medida al eje", r.eje, eje, 0.1);
-    num("Medida al desarrollo", r.des, des, 0.1);
-    num("Separación al eje", r.sepEje, medida("(?:espacio|separaci[oó]n) al eje"), 0.05);
-    num("Separación al desarrollo", r.sep, medida("(?:espacio|separaci[oó]n) al desarrollo"), 0.05);
-    const cav = dato(/cavidades[^:\n]*:\s*(\d+)\s*[x×]\s*(\d+)/i);
-    fila("Cavidades (eje × desarrollo)", r.cavEje && `${r.cavEje} × ${r.cavDes}`, cav && `${cav[0]} × ${cav[1]}`, cav && +cav[0] === +r.cavEje && +cav[1] === +r.cavDes);
+    num("Medida al eje", r.eje, eje);
+    num("Medida al desarrollo", r.des, des);
+    // Rotometrics llama "ancho" al eje y "avance" al desarrollo
+    num("Separación al eje", r.sepEje, medida("(?:espacio|separaci[oó]n) al (?:eje|ancho)"));
+    num("Separación al desarrollo", r.sep, medida("(?:espacio|separaci[oó]n) al (?:desarrollo|avance)"));
+    const alAncho = dato(/(?:N[uú]mero al Ancho|Number Across)\s*:?\s*(\d+)/i);
+    const alDesarrollo = dato(/(?:N[uú]mero al (?:Desarrollo|Avance)|Number Around)\s*:?\s*(\d+)/i);
+    const cav = alAncho && alDesarrollo ? [alAncho[0], alDesarrollo[0]] : dato(/cavidades[^:\n]*:\s*(\d+)\s*[x×]\s*(\d+)/i);
+    fila("Cavidades (eje × desarrollo)", r.cavEje && `${r.cavEje} × ${r.cavDes}`, cav && `${cav[0]} × ${cav[1]}`);
     const dts = dato(/Dientes\s+Desarrollo[\s\S]{0,80}?\s(\d{2,3})\s+\d{3}\.\d{3}/i) || dato(/engrane:\s*(\d+)/i) || dato(/(\d+)\s*(?:dientes|dts|teeth)/i);
-    fila("Dientes", r.dientes, dts?.[0], dts && +dts[0] === +r.dientes);
+    fila("Dientes", r.dientes, dts?.[0]);
     const plano = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    fila("Material", r.material, r.material && plano(t).includes(plano(r.material)) ? r.material : null, true);
+    // En Rotometrics el material de la etiqueta es siempre la capa 2 ("Capa 2 0.066 White BOPP"); se muestra con su nombre
+    const capa2 = t.match(/(?:Capa|Layer) 2 [\d.]+ (.+?) ?(?=Posici[oó]n|Position|N[uú]mero al|Number (?:Across|Around)|(?:Capa|Layer) 3)/i)?.[1];
+    fila("Material", r.material, capa2 || (r.material && plano(t).includes(plano(r.material)) ? r.material : null));
     const corte = /kiss\s*cut|medio corte|to liner/i.test(t) ? "Medio" : /through\s*cut|thru\s*cut|corte completo/i.test(t) ? "Completo" : null;
-    fila("Nivel de corte", r.nivel, corte, corte === r.nivel);
+    fila("Nivel de corte", r.nivel, corte);
     return filas;
   };
 
