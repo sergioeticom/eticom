@@ -664,7 +664,7 @@ async function makeReposicion(r){
   const cuerpo=(para,dentro)=>`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26">${prueba?`<p style="background:#fff3cd;padding:6px 10px">MODO DE PRUEBAS · en uso real este correo iría a: ${esc(para)}</p>`:""}<p>${saludo()}:</p>${dentro}<p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
   const herramienta=[medida?`${+r.eje} x ${+r.des} mm`:"",r.forma].filter(Boolean).join(" · ");
   const datos=[["Número grabado en la placa",x.grabado],["Número de solicitud ETICOM",r.folio],["Medida (eje x desarrollo)",medida?`${+r.eje} x ${+r.des} mm`:""],["Forma",r.forma],["Esquinas",r.esq],["Cavidades (eje x desarrollo)",r.cavEje&&r.cavDes?`${r.cavEje} x ${r.cavDes}`:""],["Dientes",r.dientes],["Flecha",r.flecha],["Material",r.material]];
-  const nombresIng=ing.map(d=>d.nombre).join(", ")||"(no hay nadie registrado en Catálogos → Ingeniería)";
+  const nombresIng=ing.map(d=>d.nombre).join(", ")||"(no hay nadie registrado en Catálogos → Usuarios, con perfil Ingeniería y correo)";
   const solicitud=rechazo?null:await borradorEml(r,prov,`SOLICITUD DE REPOSICIÓN / REAFILADO · PLACA ${x.grabado}${herramienta?" · "+herramienta:""} · ${r.folio}`,
     cuerpo(`${prov} (proveedor) e Ingeniería: ${nombresIng}`,`<p>Favor de cotizar la <b>reposición / reafilado</b> de la herramienta con número grabado <b>${esc(x.grabado)}</b>.${adjuntos.length?" Adjunto la documentación.":""}</p>${tabla(datos)}<p>Quedamos atentos a sus comentarios. Gracias.</p>`),
     adjuntos,"Reposicion_proveedor",unicos([...(pv?.correos||[]),...correosIng]));
@@ -677,7 +677,7 @@ async function bajarReposicion(r){
   const dl=await window.claude.use("downloads");
   for(const c of await makeReposicion(r))await dl.save({filename:c.nombre,data:c.data});
   const a=r.rep.terminada?"Ingeniería":"ventas e Ingeniería";
-  return (r.rep.tipo==="Rechazo"?`Se descargó el aviso a ${a} (al proveedor no se le escribe): ábrelo para revisarlo y enviarlo en Outlook.`:`Se descargaron dos correos (proveedor y aviso a ${a}): ábrelos para revisarlos y enviarlos en Outlook.`)+(destinatarios().some(d=>d.activo!==false)?"":" Falta registrar a Ingeniería en Catálogos.");
+  return (r.rep.tipo==="Rechazo"?`Se descargó el aviso a ${a} (al proveedor no se le escribe): ábrelo para revisarlo y enviarlo en Outlook.`:`Se descargaron dos correos (proveedor y aviso a ${a}): ábrelos para revisarlos y enviarlos en Outlook.`)+(destinatarios().some(d=>d.activo!==false)?"":" Falta capturar el correo de Ingeniería en Catálogos → Usuarios.");
 }
 // El trazo adjuntado queda guardado en la base para volver a mandarlo con la confirmación
 const guardarTrazo=async(folio,a)=>{await window.eticomSol("et_guardar_trazo",{p_folio:folio,p_nombre:a.name,p_contenido:await aBase64(a)});DISENOS[folio]=a};

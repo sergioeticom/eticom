@@ -60,6 +60,7 @@
     const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
         <label>Nombre<input name="nombre" maxlength="80" required></label>
+        <label class="w">Correo (uno por renglón) · quienes son de Ingeniería reciben las solicitudes<textarea name="correos" rows="2" placeholder="nombre@eticom.com.mx"></textarea></label>
         <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
         <div style="display:flex;gap:8px"><button class="btn p">Guardar</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
     const lista = d.querySelector("[data-lista]"), form = d.querySelector("form"), titulo = d.querySelector("[data-titulo]");
@@ -94,7 +95,7 @@
     caja.innerHTML = `<button type="button" class="btn s" id="catBtn" aria-haspopup="true" aria-expanded="false">Catálogos ▾</button>
       <div hidden style="position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:none;flex-direction:column;gap:6px;min-width:190px;padding:8px;background:#fff;border:1px solid #dde0e7;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)">
         ${yo.perfil === "administrador" ? '<button type="button" class="btn s" data-usuarios>Usuarios</button>' : ""}
-        ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"], ["destinatarios", "Ingeniería"]]
+        ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"]]
           .map(([k, l]) => `<button type="button" class="btn s" data-sec="${k}">${l}</button>`).join("")}
         ${Object.entries(OPCIONES).map(([k, l]) => `<button type="button" class="btn s" data-opcion="${k}">${l}</button>`).join("")}
         ${["administrador", "ingenieria"].includes(yo.perfil) ? '<button type="button" class="btn s" data-eliminadas>Herramientas eliminadas</button>' : ""}
@@ -157,6 +158,7 @@
         <label>Usuario<input name="usuario" maxlength="40" required placeholder="Ej. mlopez"></label>
         <label>Nombre<input name="nombre" maxlength="80" required placeholder="Ej. M. López"></label>
         <label>Perfil<select name="perfil">${Object.entries(PERFILES).map(([k, v]) => `<option value="${k}" ${k === "produccion" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label class="w">Correo (uno por renglón) · quienes son de Ingeniería reciben las solicitudes<textarea name="correos" rows="2" placeholder="nombre@eticom.com.mx"></textarea></label>
         <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
         ${campoClave("clave", "Contraseña o PIN (mínimo 4)", false)}
         <div style="display:flex;gap:8px"><button class="btn p">Guardar usuario</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
@@ -165,7 +167,7 @@
     const nuevo = () => { editando = null; form.reset(); titulo.textContent = "Nuevo usuario"; };
     const pintar = async () => {
       usuarios = await rpc("et_listar_usuarios");
-      lista.innerHTML = usuarios.map(u => `<div class="guia"><b>${h(u.nombre)}</b><small style="margin-right:auto">${h(u.usuario)} · ${h(PERFILES[u.perfil])}${u.activo ? "" : " · Inactivo"}</small><button type="button" class="btn s" data-id="${u.id}">Editar</button></div>`).join("");
+      lista.innerHTML = usuarios.map(u => `<div class="guia"><b>${h(u.nombre)}</b><small style="margin-right:auto">${h(u.usuario)} · ${h(PERFILES[u.perfil])}${(u.correos || []).length ? " · " + h(u.correos.join(", ")) : ""}${u.activo ? "" : " · Inactivo"}</small><button type="button" class="btn s" data-id="${u.id}">Editar</button></div>`).join("");
     };
     lista.onclick = e => {
       const b = e.target.closest("[data-id]");
@@ -177,6 +179,7 @@
       form.elements.perfil.value = u.perfil;
       form.elements.activo.value = u.activo ? "1" : "";
       form.elements.clave.value = "";
+      form.elements.correos.value = (u.correos || []).join("\n");
       titulo.textContent = `Editar a ${u.nombre} (deja la contraseña vacía para no cambiarla)`;
     };
     d.querySelector("[data-nuevo]").onclick = nuevo;
@@ -184,8 +187,9 @@
       e.preventDefault();
       intentar(d, async () => {
         const c = form.elements;
-        await rpc("et_guardar_usuario", { p_id: editando, p_usuario: c.usuario.value, p_nombre: c.nombre.value,
-          p_perfil: c.perfil.value, p_activo: !!c.activo.value, p_clave: c.clave.value || null });
+        await rpc("et_guardar_usuario_con_correos", { p_id: editando, p_usuario: c.usuario.value, p_nombre: c.nombre.value,
+          p_perfil: c.perfil.value, p_activo: !!c.activo.value, p_clave: c.clave.value || null,
+          p_correos: c.correos.value.split(/[\s,;]+/).filter(Boolean) });
         nuevo();
         await pintar();
         return "Usuario guardado.";
