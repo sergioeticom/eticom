@@ -606,9 +606,9 @@ const peso=r=>alertas(r).reduce((s,a)=>s+(a[0]==="atrasado"?100:a[2]?10:1),0);
 function renderComp(){
   if(sec!=="compras")return;const all=sols();const m=meta.compras;
   $("#compUpd").textContent="Última actualización: "+(m?`${fdate(m.t)} · ${m.firma||"Sin firma"}`:"Sin movimientos todavía");
-  // Lo que ya llegó a Eticom sale de la lista de trabajo y se consulta en "Recibidas"
+  // Lo que ya llegó a Eticom sale de la lista de trabajo; se busca en la lista de cada herramienta
   const enLista=r=>r.status!=="Disponible";
-  $("#compFlow").innerHTML=[["","Todas",all.filter(enLista).length],["Pendientes","Pendientes",all.filter(abierto).length],...PSTAT.map(([s])=>[s,s==="Disponible"?"Recibidas":s,all.filter(r=>r.status===s).length])].map(([k,l,n])=>`<button class="fstep" data-cf="${esc(k)}" aria-pressed="${k===compF}">${esc(l)}<b>${n}</b></button>`).join("");
+  $("#compFlow").innerHTML=[["","Todas",all.filter(enLista).length],["Pendientes","Pendientes",all.filter(abierto).length],...PSTAT.filter(([s])=>s!=="Disponible").map(([s])=>[s,s,all.filter(r=>r.status===s).length])].map(([k,l,n])=>`<button class="fstep" data-cf="${esc(k)}" aria-pressed="${k===compF}">${esc(l)}<b>${n}</b></button>`).join("");
   const q=$("#compQ").value.trim().toLowerCase();
   $("#compAl").innerHTML=ALERTAS.map(([k,l])=>`<button class="fstep" data-al="${k}" aria-pressed="${k===compA}">${l}<b>${all.filter(r=>alertas(r).some(a=>a[0]===k)).length}</b></button>`).join("");
   const list=all.filter(r=>(!compF?enLista(r):(compF==="Pendientes"?abierto(r):r.status===compF))&&(!compA||alertas(r).some(a=>a[0]===compA))&&(!q||[r.folio,r.cliente,r.vendedor,r.producto,`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q)));
