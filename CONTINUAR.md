@@ -24,7 +24,7 @@ Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, in
 - Falta: probarla con el usuario; Edge Functions (envío de correo y PDF) al final.
 - Antes de publicar: volver a copiar lo capturado en las tablas anteriores (solicitudes, catálogos y cambios de listas), limpiar los registros de prueba en `et_` con autorización del usuario y ajustar el folio.
 
-- Correos: solo se extraen y guardan datos; no se guarda el PDF, el correo ni imagenes. El usuario va a mostrar sus formatos.
+- Correos: solo se extraen y guardan datos; no se guarda el PDF, el correo ni imagenes. Las fichas tecnicas de Materiales SI se guardan (PDF o imagen), en almacenamiento de archivos y solo nombre y ruta en la base; pendiente de la etapa de archivos. El usuario va a mostrar sus formatos.
 
 ## Pendiente
 - Sistemas: conectar Microsoft 365 según `CORREO.md` y probar un envío real.

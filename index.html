@@ -652,7 +652,6 @@ async function openSolNew(){
    <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
    <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o varios</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
    <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
-   <label class="w">Documentos adjuntos (trazo, ficha técnica u otros)<input type="file" name="adjuntos" multiple accept="${ACEPTA}"></label>
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn d" id="strazo">Ver trazo</button><button class="btn p" id="ssave">Enviar a cotización</button>`;
   const f=$("#sf");
@@ -689,8 +688,6 @@ async function openSolNew(){
     if(!f.reportValidity())return;
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
     const firma=f.firma.value.trim();lsSet("firma",firma);
-    const adj=[...f.elements.adjuntos.files],malas=archivoMalo(adj);if(malas){$("#serr2").textContent=malas;return}
-    if(adj.length){$("#serr2").textContent="Los archivos adjuntos estarán disponibles en una etapa posterior. Quita el archivo para continuar.";return}
     const boton=$("#ssave");boton.disabled=true;
     const g=n=>f[n].value.trim();
     const doc={cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
@@ -721,8 +718,6 @@ async function openSol(id){
    ${cotizando?`<div><button type="button" class="btn s" id="manual" style="margin:4px 0 10px">+ Capturar cotización a mano</button></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
-   <b style="font-size:13px">Documentos adjuntos</b><p style="margin:6px 0">${enlaces(r.archivos)||'<span style="color:var(--muted)">Sin documentos.</span>'}</p>
-   <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:10px">Agregar documento <input type="file" id="sadj" multiple accept="${ACEPTA}"></label>
    ${r.notas?`<p style="color:var(--muted)">${esc(r.notas)}</p>`:""}
    <b style="font-size:13px">Guías</b>${(r.guias||[]).length?(r.guias||[]).map((g,i)=>{const u=trackUrl(g);return `<div class="guia"><b>${esc(g.carrier)}</b> <span>${esc(g.num)}</span><small style="color:var(--muted)">${esc(g.tramo||"")} · ${esc(fdate(g.t))}</small>${g.estado?`<span class="pill ps-tra">${esc(g.estado)}</span>`:""}${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Rastrear ↗</a>`:""}<button class="btn s" style="min-height:32px;padding:4px 10px" data-gest="${i}">Actualizar estado</button></div>`}).join(""):`<p style="color:var(--muted);margin:6px 0">Sin guías todavía.</p>`}
    <form class="form" id="af" autocomplete="off" style="margin-top:14px">
@@ -742,7 +737,6 @@ async function openSol(id){
   const estatus=(status,a)=>["et_cambiar_estatus",{p_status:status,p_accion:a,p_nota:f.cm.value.trim()||null},a];
   $("#tbody").querySelectorAll("[data-gest]").forEach(b=>b.onclick=async e=>{e.preventDefault();const i=+b.dataset.gest;const est=f.cm.value.trim();if(!est){$("#aerr").textContent="Escribe el estado de la guía en Comentario (ej. En aduana, Entregada).";return}
     await commit("et_guardar_guia",{p_guia:r.guias[i].id,p_estado:est},`Guía ${r.guias[i].num}: ${est}`)});
-  $("#sadj").onchange=e=>{e.target.value="";$("#aerr").textContent="Los archivos adjuntos estarán disponibles en una etapa posterior."};
   if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit(...estatus("Cancelada","Cancelada"))};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
   if($("#smail"))$("#smail").onclick=async e=>{if(r.correo&&!confirm("Esta solicitud ya se envió por correo. ¿Enviarla otra vez?"))return;
