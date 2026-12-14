@@ -957,7 +957,7 @@ async function openSolNew(base){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega esperada",fdia(prometido(r))],["Salida de fábrica (proveedor)",r.salida?fdia(r.salida):"—"],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const st=r.status,cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
@@ -970,10 +970,12 @@ async function openSol(id){
     <small>${esc(hecho[k]||(abre[k]?"Arrastra aquí el correo, PDF o texto":"Todavía no"))}</small>
     <small class="pie">${abre[k]?(hecho[k]?"Arrastra otro para sustituir":"o haz clic para elegir"):hecho[k]?"Ya no se puede sustituir":""}</small>
     ${abre[k]?`<input type="file" accept=".msg,.eml,.txt,.pdf" hidden>`:""}</label>`;
+  const campoSalida=["Pedido enviado","Trabajando herramental","En tránsito"].includes(st);
   const activa=abre.guia?"guia":abre.conf?"conf":abre.cot?"cot":"";  const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
   const bloque=`<b style="font-size:13px">Correos del proveedor</b>
     <div class="casillas">${casilla("cot","1","Cotización")}${casilla("conf","2","Confirmación")}${casilla("guia","3","Guía")}</div>
     ${activa?`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
+    ${campoSalida?`<div class="form" style="margin-bottom:10px"><label>Salida de fábrica según el proveedor<input type="date" id="fsalida" value="${esc(r.salida)}"></label></div>`:""}
     ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
@@ -1016,6 +1018,7 @@ async function openSol(id){
       if(!await commit("et_cambiar_estatus",{p_status:"Cancelada",p_accion:"Cancelada",p_nota:f.cm.value.trim()||"Sin motivo específico"},"Cancelada")){boton.disabled=false;return}
       await bajarCancelacion(correos);await openSol(id);if(correos.length)$("#aerr").textContent=avisoCancelacion}
     catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo cancelar: "+(x?.message||x)}};
+  if($("#fsalida"))$("#fsalida").onchange=async e=>{try{await window.eticomSol("et_guardar_salida_proveedor",{p_folio:r.folio,p_fecha:e.target.value||null});await openSol(id);$("#aerr").textContent="Fecha de salida guardada."}catch(x){$("#aerr").textContent="No se pudo guardar la fecha: "+(x?.message||x)}};
   if($("#copiar"))$("#copiar").onclick=()=>{$("#dlgTool").close();openSolNew(r)};
   if($("#ccan"))$("#ccan").onclick=async()=>{try{await bajarCancelacion(await makeCancelacion(r));$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};
@@ -1046,7 +1049,9 @@ async function openSol(id){
         const previa=cots[0];
         return avanzar("et_guardar_cotizacion",{p_numero:num||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
       }
-      if(etapa==="conf")return avanzar(...estatus("Trabajando herramental",st==="Pedido enviado"?"Confirmación recibida: trabajando herramental":"Confirmación sustituida"),sinArchivo);
+      if(etapa==="conf"){const salida=buscarFechaSalida(texto);
+        if(salida)await window.eticomSol("et_guardar_salida_proveedor",{p_folio:r.folio,p_fecha:salida});
+        return avanzar(...estatus("Trabajando herramental",st==="Pedido enviado"?"Confirmación recibida: trabajando herramental":"Confirmación sustituida"),salida?"Fecha de salida de fábrica leída del correo: "+fdia(salida)+". "+sinArchivo:"No encontré la fecha de salida: si la dieron, escríbela arriba. "+sinArchivo)}
       const g=buscarGuia(texto);
       if(!g)return error("No encontré el número de guía en ese correo: captúralo a mano aquí abajo.");
       return guardarGuia(g.num,g.carrier,"Origen EE. UU.",sinArchivo);

@@ -158,6 +158,21 @@
     return filas;
   };
 
+  // Fecha en que el proveedor dice que sale de su fábrica ("el suaje sale de planta para el día 11 de diciembre")
+  window.buscarFechaSalida = (texto, hoy = new Date()) => {
+    const es = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    const en = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+    const clave = "(?:\\bsale\\b|saldr[aá]|\\bsalida\\b|embarc\\w*|\\bship\\w*)[^.\\n]{0,60}?";
+    const m = texto.match(new RegExp(clave + "\\b(\\d{1,2})\\s+de\\s+(" + es.join("|") + ")(?:\\s+(?:de|del)\\s+(\\d{4}))?", "i"));
+    const n = m ? null : texto.match(new RegExp(clave + "\\b(" + en.join("|") + ")\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?", "i"));
+    if (!m && !n) return "";
+    const dia = +(m ? m[1] : n[2]), mes = m ? es.indexOf(m[2].toLowerCase()) : en.indexOf(n[1].toLowerCase());
+    let anio = +((m ? m[3] : n[3]) || 0);
+    if (!anio) { anio = hoy.getFullYear(); if (new Date(anio, mes, dia) < new Date(hoy.getTime() - 182 * 864e5)) anio++; }
+    const f = new Date(anio, mes, dia);
+    return f.getMonth() === mes ? `${anio}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}` : "";
+  };
+
   window.buscarGuia = texto => {
     const ups = texto.match(/\b1Z[0-9A-Z]{16}\b/i);
     if (ups) return { num: ups[0].toUpperCase(), carrier: "UPS" };
