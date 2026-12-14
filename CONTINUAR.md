@@ -75,4 +75,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Cotizaciones y compras: solo quedan los filtros por tipo. La columna Alertas marca lo que lleva 24 horas hábiles (sin sábado ni domingo) sin avanzar, hasta antes de En tránsito. La alerta es roja y solo en pantalla: se decidió no enviar correos de recordatorio.
 - Suajes Láser Digital (sql/24): se hacen en casa. Se registran con «+ Generar nuevo» en su lista; no salen en cotizaciones ni llevan reposición o rechazo.
 - sql/25: Ingeniería puede generar suajes láser (solo en listas que se hacen en casa).
-- sql/26: perfiles solo administrador, ingeniería y producción. Producción: un usuario genérico, solo ve (permisos por definir). Pendiente decidir si Ingeniería hace lo que iba a hacer Compras.
+- sql/26: perfiles solo administrador, ingeniería y producción. Producción: un usuario genérico, solo ve (permisos por definir). Ingeniería hace lo que iba a hacer Compras (sql/27, reemplaza la restricción de sql/25).
