@@ -926,8 +926,7 @@ async function openSol(id){
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
-   ${st==="En cotización"&&!TRAZABLES.includes(r.forma)?`<div style="margin:6px 0 12px"><b style="font-size:13px">Diseño del suaje (PDF, obligatorio para el correo)</b><br><input type="file" id="diseno" accept=".pdf,application/pdf"> <span id="disnom" style="font-size:13px">${DISENOS[id]?"Elegido: "+esc(DISENOS[id].name):""}</span></div>`:""}
-   ${cotizando?`<div><button type="button" class="btn s" id="manual" style="margin:4px 0 10px">+ Capturar cotización a mano</button></div>`:""}`;
+   ${st==="En cotización"&&!TRAZABLES.includes(r.forma)?`<div style="margin:6px 0 12px"><b style="font-size:13px">Diseño del suaje (PDF, obligatorio para el correo)</b><br><input type="file" id="diseno" accept=".pdf,application/pdf"> <span id="disnom" style="font-size:13px">${DISENOS[id]?"Elegido: "+esc(DISENOS[id].name):""}</span></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
    ${r.notas?`<p style="color:var(--muted)">${esc(r.notas)}</p>`:""}
@@ -1007,7 +1006,6 @@ async function openSol(id){
     }catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo confirmar: "+(x?.message||x)}
   }
   if($("#cmail"))$("#cmail").onclick=async()=>{try{const x=await makeConfirmacion(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero:elegida.numero,entrega:r.promesa||entregaEsperada()});await descargar(x);$("#aerr").textContent=avisoCorreo(x)}catch(x){$("#aerr").textContent=x?.message||String(x)}};
-  if($("#manual"))$("#manual").onclick=()=>avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:r.proveedores?.length===1?r.proveedores[0]:null,p_precio:null,p_moneda:"USD"},"Cotización capturada a mano");
   if($("#gadd"))$("#gadd").onclick=()=>{const num=f.gnum.value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
     avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:f.gcar.value,p_tramo:f.gtramo.value},`Guía ${f.gcar.value} ${num}`)};
   if($("#sent"))$("#sent").onclick=async()=>{const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
