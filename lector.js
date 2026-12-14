@@ -167,6 +167,8 @@
     fila("Material", r.material, capa2 || (r.material && plano(t).includes(plano(r.material)) ? r.material : null));
     const corte = /kiss\s*cut|medio corte|to liner/i.test(t) ? "Medio" : /through\s*cut|thru\s*cut|corte completo/i.test(t) ? "Completo" : null;
     fila("Nivel de corte", r.nivel, corte);
+    // Nota que Rotometrics agrega a la cotización (puede venir vacía); se muestra tal cual, sin traducir
+    filas.nota = t.match(/(?:Notas Adicionales|Additional Notes):? ?(.*?) ?(?=Env[ií]o de:|Ship(?:ped)? From|Precio de Unidad|Unit List)/i)?.[1].slice(0, 600) || "";
     return filas;
   };
 
