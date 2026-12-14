@@ -64,3 +64,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Sergio pidió quitar la «salida de fábrica»: ya no se muestra ni se lee. La columna y la función de sql/15 siguen en la base sin usarse (borrarlas solo si él lo autoriza).
 - sql/17: borradas de la base la columna y la función de la salida de fábrica (autorizado por Sergio).
 - Entrada de suajes (sql/18): en una solicitud En tránsito, "Registrar entrada" solo pide el número en producción; la herramienta se agrega a la lista con los datos de la solicitud y queda Disponible.
+- Cancelaciones (sql/19): en cotización se cancela directo; con pedido confirmado queda "Cancelación pendiente" hasta que un administrador, con su contraseña, anote la respuesta del proveedor. En tránsito ya no se cancela. Los correos adjuntan solicitud y trazo.

@@ -650,14 +650,23 @@ async function makeConfirmacion(r,p){
   const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}. Adjunto el trazo de suaje.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
   return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,[[TRAZABLES.includes(r.forma)?`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`:trazo.name,trazo]],"Pedido");
 }
-// Aviso de cancelación: a los mismos destinatarios que recibieron la solicitud (o el pedido), con todo lo que se cancela
+// Aviso de cancelación: de la solicitud de cotización o del pedido ya confirmado, con los mismos documentos que recibió el proveedor
 async function makeCancelacion(r){
-  const elegida=(r.cots||[]).find(c=>c.elegida),provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
-  const tabla=[["Número de solicitud ETICOM",r.folio],...(elegida?.numero?[["Número de cotización",elegida.numero]]:[]),["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Acabado",r.acabado],["Tipo de aplicación",r.aplicacion],["Tipo de suaje",r.tipoSuaje],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Separación al eje",r.sepEje!=null?`${r.sepEje} mm`:""],["Separación al desarrollo",r.sep!=null?`${r.sep} mm`:""],["Sistema",r.sistema]].filter(x=>x[1]!==""&&x[1]!=null);
+  const elegida=(r.cots||[]).find(c=>c.elegida),cot=elegida||(r.cots||[])[0],provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
+  const pedido=!!(elegida||r.pedido)||["Pedido enviado","Trabajando herramental"].includes(r.status);
+  const tabla=[["Número de solicitud ETICOM",r.folio],["Número de cotización",cot?.numero],...(pedido?[["Pedido ETICOM",r.pedido?.no],["Pedido del proveedor",r.pedidoProv],["Número de serie del suaje",r.serie],["Precio cotizado",elegida?`${elegida.precio} ${elegida.moneda}`:""]]:[]),["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Sistema",r.sistema]].filter(x=>x[1]!==""&&x[1]!=null);
+  const medida=`${+r.eje}x${+r.des}`,adjuntos=[[`Solicitud_${r.folio}_${medida}.pdf`,await makeSolicitudPdf(r)]];
+  let trazo=null;
+  if(TRAZABLES.includes(r.forma)){const d=datosTrazo(r,()=>{});if(d)trazo=[`${pedido?"Trazo":"Diseno"}_${r.folio}_${medida}.pdf`,await makeTrazo(d)]}
+  else{const a=await leerTrazo(r.folio);if(a)trazo=[a.name,a]}
+  if(trazo)adjuntos.push(trazo);
   const td="border:1px solid #d0d3dc;padding:4px 12px";
-  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Les informamos que <b>se cancela</b> la siguiente solicitud${elegida?" y su pedido":""}. Favor de no proceder con ella. En caso de haber alguna modificación, se la reenviaremos.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Favor de confirmar de enterados. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  const pide=pedido?"Les pedimos <b>cancelar el siguiente pedido</b> y detener su fabricación.":"Les informamos que <b>se cancela</b> la siguiente solicitud de cotización. Favor de no proceder con ella.";
+  const cierre=pedido?"Favor de confirmarnos por este medio que la cancelación fue exitosa y que no genera ningún cargo. Gracias.":"Favor de confirmar de enterados. Gracias.";
+  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>${pide} Adjunto la solicitud${trazo?" y el trazo de suaje":""}.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>${cierre}</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  const asunto=`CANCELACIÓN DE ${pedido?"PEDIDO":"SOLICITUD"} ${medida.toUpperCase()} MM ${r.forma}${cot?.numero?` · COTIZACIÓN #${cot.numero}`:""} · ${r.folio}`;
   const salida=[];
-  for(const prov of provs)salida.push(await borradorEml(r,prov,`CANCELACIÓN DE SOLICITUD ${+r.eje}X${+r.des} MM ${r.forma}${elegida?.numero?` · COTIZACIÓN #${elegida.numero}`:""} · ${r.folio}`,html,[],"Cancelacion"));
+  for(const prov of provs)salida.push(await borradorEml(r,prov,asunto,html,adjuntos,"Cancelacion"));
   return salida;
 }
 // Entrega esperada: 8 días a partir de que se confirma el pedido
@@ -788,7 +797,7 @@ function calc(){
 }
 /* ---------- Cotizaciones y compras ---------- */
 let SOL={},compF="",lastComp=[];
-const PSTAT=[["En cotización","cot"],["Cotización recibida","cotz"],["Pedido enviado","apr"],["Trabajando herramental","rec"],["En tránsito","tra"],["Disponible","reg"],["Cancelada","can"]];
+const PSTAT=[["En cotización","cot"],["Cotización recibida","cotz"],["Pedido enviado","apr"],["Trabajando herramental","rec"],["En tránsito","tra"],["Disponible","reg"],["Cancelación pendiente","can"],["Cancelada","can"]];
 // Nombres que tenían los estatus antes de este flujo
 const ANTES={"Cotizada":"Cotización recibida","Compra aprobada":"Pedido enviado","Recibida":"En tránsito","Registrada en lista":"Disponible"};
 const pcls=s=>"ps-"+((PSTAT.find(x=>x[0]===s)||[,"cot"])[1]);
@@ -827,7 +836,7 @@ function renderComp(){
   if(sec!=="compras")return;const all=sols();const m=meta.compras;
   $("#compUpd").textContent="Última actualización: "+(m?`${fdate(m.t)} · ${m.firma||"Sin firma"}`:"Sin movimientos todavía");
   // Lo que ya llegó a Eticom sale de la lista de trabajo; se busca en la lista de cada herramienta
-  const enLista=r=>r.status!=="Disponible";
+  const enLista=r=>!["Disponible","Cancelada"].includes(r.status);
   $("#compFlow").innerHTML=[["","Todas",all.filter(enLista).length],["Pendientes","Pendientes",all.filter(abierto).length],...PSTAT.filter(([s])=>s!=="Disponible").map(([s])=>[s,s,all.filter(r=>r.status===s).length])].map(([k,l,n])=>`<button class="fstep" data-cf="${esc(k)}" aria-pressed="${k===compF}">${esc(l)}<b>${n}</b></button>`).join("");
   const q=$("#compQ").value.trim().toLowerCase();
   $("#compAl").innerHTML=ALERTAS.map(([k,l])=>`<button class="fstep" data-al="${k}" aria-pressed="${k===compA}">${l}<b>${all.filter(r=>alertas(r).some(a=>a[0]===k)).length}</b></button>`).join("");
@@ -958,7 +967,7 @@ async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
   const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
-  const st=r.status,cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
+  const st=r.status,fabricando=st==="Pedido enviado"||st==="Trabajando herramental",pendiente=st==="Cancelación pendiente",cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
   // Qué casilla se puede usar o sustituir en este momento
@@ -972,7 +981,7 @@ async function openSol(id){
     ${abre[k]?`<input type="file" accept=".msg,.eml,.txt,.pdf" hidden>`:""}</label>`;
   const desglose=c=>[c.herramienta!=null?"Herramienta "+c.herramienta:"",c.flete!=null?"Flete "+c.flete:"",c.vigencia?(c.vigencia<new Date().toLocaleDateString("en-CA")?"VENCIDA el ":"Vigente hasta ")+fdia(c.vigencia):""].filter(Boolean).join(" · ");
   const activa=abre.guia?"guia":abre.conf?"conf":abre.cot?"cot":"";  const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
-  const bloque=`<b style="font-size:13px">Correos del proveedor</b>
+  const bloque=`${pendiente?`<p class="notice" style="margin:0 0 12px">Se pidió cancelar este pedido. Un administrador debe liberarlo cuando el proveedor confirme que no hubo cargos.</p>`:""}<b style="font-size:13px">Correos del proveedor</b>
     <div class="casillas">${casilla("cot","1","Cotización")}${casilla("conf","2","Confirmación")}${casilla("guia","3","Guía")}</div>
     ${activa?`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
     ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
@@ -993,7 +1002,7 @@ async function openSol(id){
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
+  $("#tfoot").innerHTML=`${cotizando||fabricando?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">${fabricando?"Cancelar pedido":"Cancelar solicitud"}</button>`:""}${pendiente&&window.eticomPerfil==="administrador"?`<button class="btn s" id="nolib" style="margin-right:auto">No se pudo cancelar</button><button class="btn p" id="lib">Liberar cancelación</button>`:""}${pendiente?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
@@ -1011,12 +1020,27 @@ async function openSol(id){
   const bajarCancelacion=async lista=>{const dl=await window.claude.use("downloads");for(const c of lista)await dl.save({filename:c.nombre,data:c.data})};
   const avisoCancelacion="Correo de cancelación descargado: ábrelo para revisarlo y enviarlo en Outlook.";
   if($("#scan"))$("#scan").onclick=async e=>{
-    if(!confirm(`¿Cancelar la solicitud ${r.folio}? Se descargará el correo para avisar al proveedor.`))return;
+    const nuevo=fabricando?"Cancelación pendiente":"Cancelada";
+    if(!confirm(fabricando?`¿Cancelar el pedido de ${r.folio}? Se descargará el correo para el proveedor y quedará pendiente hasta que un administrador lo libere.`:`¿Cancelar la solicitud ${r.folio}? Se descargará el correo para avisar al proveedor.`))return;
     const boton=e.target;boton.disabled=true;
     try{const correos=await makeCancelacion(r);
-      if(!await commit("et_cambiar_estatus",{p_status:"Cancelada",p_accion:"Cancelada",p_nota:f.cm.value.trim()||"Sin motivo específico"},"Cancelada")){boton.disabled=false;return}
+      if(!await commit("et_cancelar",{p_nota:f.cm.value.trim()||"Sin motivo específico"},nuevo)){boton.disabled=false;return}
       await bajarCancelacion(correos);await openSol(id);if(correos.length)$("#aerr").textContent=avisoCancelacion}
     catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo cancelar: "+(x?.message||x)}};
+  // Liberar o rechazar la cancelación: solo administrador, con su contraseña y la respuesta del proveedor
+  const resolver=cancelada=>{const titulo=cancelada?"Liberar cancelación":"No se pudo cancelar";$("#dlgTool").close();
+    $("#nh").textContent=`${titulo} · ${r.folio}`;
+    $("#nb").innerHTML=`<p style="margin-top:0">${cancelada?"La solicitud quedará Cancelada.":"La solicitud regresa a como estaba antes de pedir la cancelación."}</p><form class="form" id="nform" autocomplete="off"><label class="w">Lo que respondió el proveedor<textarea name="nota" rows="3" required></textarea></label><label class="w">Tu contraseña de administrador<input name="clave" type="password" required autocomplete="current-password"></label></form><p class="err" id="nerr"></p>`;
+    $("#nf").innerHTML=`<button class="btn s" data-close>Cerrar</button><button class="btn p" id="save">${titulo}</button>`;
+    const enviar=async()=>{const fm=$("#nform");if(!fm.reportValidity())return;$("#save").disabled=true;let x;
+      try{x=await window.eticomSol("et_resolver_cancelacion",{p_id:r._id,p_version:r._version,p_clave:fm.elements.clave.value,p_nota:fm.elements.nota.value.trim(),p_cancelada:cancelada})}
+      catch(e){x={ok:false,error:e?.message||"sin permiso"}}
+      if(!x?.ok){$("#save").disabled=false;fm.elements.clave.value="";return $("#nerr").textContent=x?.error||"No se pudo guardar."}
+      $("#dlgNew").close();$("#nb").innerHTML="";renderComp();toast(`${r.folio}: ${x.status}`)};
+    $("#save").onclick=enviar;$("#nform").onsubmit=e=>{e.preventDefault();enviar()};
+    $("#dlgNew").showModal()};
+  if($("#lib"))$("#lib").onclick=()=>resolver(true);
+  if($("#nolib"))$("#nolib").onclick=()=>resolver(false);
   if($("#copiar"))$("#copiar").onclick=()=>{$("#dlgTool").close();openSolNew(r)};
   if($("#ccan"))$("#ccan").onclick=async()=>{try{await bajarCancelacion(await makeCancelacion(r));$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};

@@ -152,7 +152,7 @@
   }
 
   function admitir(yo) {
-    window.eticomUsuario = yo.nombre;
+    window.eticomUsuario = yo.nombre; window.eticomPerfil = yo.perfil;
     caja.remove();
     const acciones = document.createElement("div");
     acciones.style.cssText = "display:flex;gap:8px;flex-wrap:wrap";
