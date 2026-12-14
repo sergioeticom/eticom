@@ -923,7 +923,7 @@ function kpis(){
   <div class="k a"><b>${cnt[REP]}</b><small>En reposición / reparación</small></div>
   <div class="k"><b>${cnt["En tránsito"]}</b><small>En tránsito</small></div>
   <div class="k"><b>${mx.toLocaleString("es-MX")}</b><small>Planta México</small></div>
-  <div class="k"><b>${mty.toLocaleString("es-MX")}</b><small>Planta Monterrey</small></div>`;
+  ${sec==="hot-stamping"?"":`<div class="k"><b>${mty.toLocaleString("es-MX")}</b><small>Planta Monterrey</small></div>`}`; // Monterrey no tiene hot stamping ni embosado
   $("#avail").innerHTML=STATUSES.map(s=>`<span style="width:${all.length?cnt[s]/all.length*100:0}%;background:${STC[s]}" title="${s}: ${cnt[s]}"></span>`).join("");
 }
 function catsNav(){
