@@ -287,7 +287,9 @@ function renderHoja(){
   const h=HOJAS[HOJA_SEC[sec]];if(!h)return;
   const q=$("#hojaQ").value.trim().toLowerCase();
   // Las hojas que empiezan con la columna MÁQUINA llevan un botón por máquina
-  const maqs=h.headers[0]==="MÁQUINA"?[...new Set(h.rows.map(r=>r[0]))]:[];
+  // Orden pedido para los botones; una máquina que no esté aquí queda al final
+  const ORDEN=["Aquaflex","Gallus","FA10","Nilpeter","Mark Andy","Monterrey"],lugar=m=>{const i=ORDEN.findIndex(p=>m.startsWith(p));return i<0?ORDEN.length:i};
+  const maqs=h.headers[0]==="MÁQUINA"?[...new Set(h.rows.map(r=>r[0]))].sort((a,b)=>lugar(a)-lugar(b)):[];
   $("#hojaTabs").innerHTML=maqs.length?["",...maqs].map(m=>`<button class="tab" data-hg="${esc(m)}" aria-selected="${m===hojaG}">${esc(m||"Todos")}</button>`).join(""):"";
   lastHoja=h.rows.filter(r=>(!hojaG||r[0]===hojaG)&&(!q||r.join(" ").toLowerCase().includes(q)));
   // La cantidad offset solo aplica a Nilpeter MO; en las demás vistas se oculta
