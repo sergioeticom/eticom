@@ -654,15 +654,15 @@ async function makeReposicion(r){
   const solicitud=await borradorEml(r,prov,`SOLICITUD DE REPOSICIÓN / REAFILADO · PLACA ${x.grabado}${herramienta?" · "+herramienta:""} · ${r.folio}`,
     cuerpo(`${prov} (proveedor) e Ingeniería: ${nombresIng}`,`<p>Favor de cotizar la <b>reposición / reafilado</b> de la herramienta con número grabado <b>${esc(x.grabado)}</b>.${adjuntos.length?" Adjunto la documentación.":""}</p>${tabla(datos)}<p>Quedamos atentos a sus comentarios. Gracias.</p>`),
     adjuntos,"Reposicion_proveedor",unicos([...(pv?.correos||[]),...correosIng]));
-  const aviso=await borradorEml(r,"Ventas e Ingeniería",`AVISO · ${x.terminada?"Producción terminada":"Producción NO terminada"} · reposición / reafilado de la placa ${x.grabado} · ${r.folio}`,
-    cuerpo(`${r.vendedor} (ventas) e Ingeniería: ${nombresIng}`,`<p>${x.terminada?"<b>Terminamos</b> la producción que teníamos en piso. La herramienta se está reponiendo / reafilando.":"<b>No terminamos</b> la producción que teníamos en piso y la herramienta se está reponiendo / reafilando."}</p>${tabla([["Pedido que se estaba corriendo",x.pedido],["Cliente",x.cliente],["Número grabado en la placa",x.grabado],["Herramienta",[catLabel(r.cat),herramienta].filter(Boolean).join(" · ")],["Causa",x.causa],["Proveedor",prov],["Número de solicitud ETICOM",r.folio],["Notas",r.notas]])}`),
-    [],"Aviso_ventas",unicos([...(vend?.correos||[]),...correosIng]));
+  const aviso=await borradorEml(r,x.terminada?"Ingeniería":"Ventas e Ingeniería",`AVISO · ${x.terminada?"Producción terminada":"Producción NO terminada"} · reposición / reafilado de la placa ${x.grabado} · ${r.folio}`,
+    cuerpo(`${x.terminada?"":`${r.vendedor} (ventas) e `}Ingeniería: ${nombresIng}`,`<p>${x.terminada?"<b>Terminamos</b> la producción que teníamos en piso. La herramienta se está reponiendo / reafilando.":"<b>No terminamos</b> la producción que teníamos en piso y la herramienta se está reponiendo / reafilando."}</p>${tabla([["Pedido que se estaba corriendo",x.pedido],["Cliente",x.cliente],["Número grabado en la placa",x.grabado],["Herramienta",[catLabel(r.cat),herramienta].filter(Boolean).join(" · ")],["Causa",x.causa],["Proveedor",prov],["Número de solicitud ETICOM",r.folio],["Notas",r.notas]])}`),
+    [],x.terminada?"Aviso_ingenieria":"Aviso_ventas",unicos([...(x.terminada?[]:vend?.correos||[]),...correosIng]));
   return [solicitud,aviso];
 }
 async function bajarReposicion(r){
   const dl=await window.claude.use("downloads");
   for(const c of await makeReposicion(r))await dl.save({filename:c.nombre,data:c.data});
-  return "Se descargaron dos correos (proveedor y aviso a ventas): ábrelos para revisarlos y enviarlos en Outlook."+(destinatarios().some(d=>d.activo!==false)?"":" Falta registrar a Ingeniería en Catálogos.");
+  return `Se descargaron dos correos (proveedor y aviso a ${r.rep.terminada?"Ingeniería":"ventas"}): `+"ábrelos para revisarlos y enviarlos en Outlook."+(destinatarios().some(d=>d.activo!==false)?"":" Falta registrar a Ingeniería en Catálogos.");
 }
 // El trazo adjuntado queda guardado en la base para volver a mandarlo con la confirmación
 const guardarTrazo=async(folio,a)=>{await window.eticomSol("et_guardar_trazo",{p_folio:folio,p_nombre:a.name,p_contenido:await aBase64(a)});DISENOS[folio]=a};
