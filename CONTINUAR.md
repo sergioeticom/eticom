@@ -2,6 +2,19 @@
 
 Nota para retomar el trabajo con Claude Code. Responder en español; el usuario no es programador.
 
+## Para retomar (cierre del 14 dic 2026)
+- Rama `estructura-bd-etapa-1`, guardada pero **sin subir ni publicar**: solo existe en esta carpeta compartida.
+- Último cambio de base: `sql/29`. Perfiles: administrador, ingeniería y producción.
+- Para ver la rama hay que abrirla con un servidor local; la página publicada sigue siendo `main`.
+- Los correos siguen en modo de pruebas en el navegador de Sergio (`correoPruebas`).
+
+Pendiente del usuario:
+1. Poner contraseña a `zcruz` (Catálogos → Usuarios → Editar).
+2. Crear el usuario genérico `produccion` y decir qué permisos tendrá.
+3. Capturar las causas de rechazo (catálogo vacío).
+
+Sin probar: entrar a la pantalla con un usuario de Ingeniería o de Producción; guardar un usuario y un suaje láser desde el formulario.
+
 ## Dónde está cada cosa
 - Código: este repositorio (GitHub Pages publica la rama `main`; el usuario publica con *Push origin* en GitHub Desktop).
 - Datos, usuarios, archivos y funciones: proyecto `eticom` en Supabase.
