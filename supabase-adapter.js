@@ -222,7 +222,7 @@
       eje: texto(s.eje), des: texto(s.des), forma: s.forma, esq: s.esquinas, flecha: s.flecha, nivel: s.nivel, material: s.material,
       cavEje: texto(s.cav_eje), cavDes: texto(s.cav_des), dientes: texto(s.dientes), sep: s.sep, sepEje: s.sep_eje,
       aplicacion: s.aplicacion || "", acabado: s.acabado || "", tipoSuaje: s.tipo_suaje || "",
-      cliente: s.cliente, vendedor: s.vendedor, notas: s.notas, producto: s.producto, promesa: s.promesa || "", salida: s.fecha_salida_proveedor || "", pedidoProv: s.numero_pedido_proveedor || "", serie: s.numero_serie_herramienta || "",
+      cliente: s.cliente, vendedor: s.vendedor, notas: s.notas, producto: s.producto, promesa: s.promesa || "", pedidoProv: s.numero_pedido_proveedor || "", serie: s.numero_serie_herramienta || "",
       proveedores: s.proveedores, proveedor: elegida?.proveedor || s.proveedores.join(", "),
       cots: s.cotizaciones.map(c => ({ id: c.id, prov: c.proveedor || "", precio: texto(c.precio), moneda: c.moneda, entrega: c.entrega || "", nota: c.nota, elegida: c.elegida, numero: c.numero_proveedor || "", herramienta: c.precio_herramienta, flete: c.flete, vigencia: c.vigencia || "" })),
       cot: elegida && { precio: texto(elegida.precio), moneda: elegida.moneda, entrega: elegida.entrega || "" },
