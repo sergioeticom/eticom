@@ -52,7 +52,7 @@
   }
   const campoClave = (nombre, texto, obligatorio = true) =>
     `<label>${texto}<input name="${nombre}" type="password" autocomplete="new-password" minlength="4" ${obligatorio ? "required" : ""}></label>`;
-  const PERFILES = { administrador: "Administrador", compras: "Compras", vendedor: "Vendedor", ingenieria: "Ingeniería", consulta: "Consulta" };
+  const PERFILES = { administrador: "Administrador", ingenieria: "Ingeniería", produccion: "Producción" };
 
   // Catálogos de un solo dato (nombre) que usa la solicitud de cotización.
   const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación", causas_reposicion: "Causas de reposición", causas_rechazo: "Causas de rechazo" };
@@ -156,7 +156,7 @@
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Nuevo usuario</div>
         <label>Usuario<input name="usuario" maxlength="40" required placeholder="Ej. mlopez"></label>
         <label>Nombre<input name="nombre" maxlength="80" required placeholder="Ej. M. López"></label>
-        <label>Perfil<select name="perfil">${Object.entries(PERFILES).map(([k, v]) => `<option value="${k}" ${k === "consulta" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label>Perfil<select name="perfil">${Object.entries(PERFILES).map(([k, v]) => `<option value="${k}" ${k === "produccion" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
         ${campoClave("clave", "Contraseña o PIN (mínimo 4)", false)}
         <div style="display:flex;gap:8px"><button class="btn p">Guardar usuario</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
