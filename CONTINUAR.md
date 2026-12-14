@@ -61,3 +61,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Pendiente: Sergio enviará el proceso de Rotometrics; ambos proveedores usan las mismas tres etapas. Una guía puede cubrir varias cotizaciones.
 - Rotometrics (sql/16): el precio es el TOTAL; herramienta, flete y vigencia aparte; de la confirmación se leen pedido, serie y fecha de despacho; el aviso de despacho trae la guía. CRD y Rotometrics usan las mismas tres etapas.
 - Sergio pidió quitar la «salida de fábrica»: ya no se muestra ni se lee. La columna y la función de sql/15 siguen en la base sin usarse (borrarlas solo si él lo autoriza).
+- sql/17: borradas de la base la columna y la función de la salida de fábrica (autorizado por Sergio).
