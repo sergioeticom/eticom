@@ -54,7 +54,40 @@
     `<label>${texto}<input name="${nombre}" type="password" autocomplete="new-password" minlength="4" ${obligatorio ? "required" : ""}></label>`;
   const PERFILES = { administrador: "Administrador", compras: "Compras", vendedor: "Vendedor", ingenieria: "Ingeniería", consulta: "Consulta" };
 
-  // Botón "Catálogos": reúne usuarios, proveedores, vendedores, materiales e ingeniería.
+  // Catálogos de un solo dato (nombre) que usa la solicitud de cotización.
+  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación" };
+  function abrirOpciones(catalogo) {
+    const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
+      <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
+        <label>Nombre<input name="nombre" maxlength="80" required></label>
+        <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
+        <div style="display:flex;gap:8px"><button class="btn p">Guardar</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
+    const lista = d.querySelector("[data-lista]"), form = d.querySelector("form"), titulo = d.querySelector("[data-titulo]");
+    let filas = [], editando = null;
+    const nuevo = () => { editando = null; form.reset(); titulo.textContent = "Agregar"; };
+    const pintar = async () => {
+      filas = (await rpc("et_listar_catalogos"))[catalogo];
+      (window.eticomOpciones ||= {})[catalogo] = filas;
+      lista.innerHTML = filas.map(x => `<div class="guia"><b style="margin-right:auto">${h(x.nombre)}</b>${x.activo ? "" : "<small>Inactivo</small>"}<button type="button" class="btn s" data-id="${x.id}">Editar</button></div>`).join("") || "<p>Todavía no hay registros.</p>";
+    };
+    lista.onclick = e => {
+      const x = filas.find(f => String(f.id) === e.target.closest("[data-id]")?.dataset.id);
+      if (!x) return;
+      editando = x.id; form.elements.nombre.value = x.nombre; form.elements.activo.value = x.activo ? "1" : ""; titulo.textContent = "Editar";
+    };
+    d.querySelector("[data-nuevo]").onclick = nuevo;
+    form.onsubmit = e => {
+      e.preventDefault();
+      intentar(d, async () => {
+        await rpc("et_guardar_opcion", { p_catalogo: catalogo, p_id: editando, p_nombre: form.elements.nombre.value, p_activo: !!form.elements.activo.value });
+        nuevo(); await pintar();
+        return "Guardado.";
+      });
+    };
+    intentar(d, pintar);
+  }
+
+  // Botón "Catálogos": reúne usuarios, proveedores, vendedores, materiales, ingeniería y las opciones del suaje.
   function catalogos(donde, yo) {
     const caja = document.createElement("div");
     caja.style.position = "relative";
@@ -63,11 +96,12 @@
         ${yo.perfil === "administrador" ? '<button type="button" class="btn s" data-usuarios>Usuarios</button>' : ""}
         ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"], ["destinatarios", "Ingeniería"]]
           .map(([k, l]) => `<button type="button" class="btn s" data-sec="${k}">${l}</button>`).join("")}
+        ${Object.entries(OPCIONES).map(([k, l]) => `<button type="button" class="btn s" data-opcion="${k}">${l}</button>`).join("")}
       </div>`;
     const boton = caja.querySelector("#catBtn"), lista = boton.nextElementSibling;
     const mostrar = si => { lista.hidden = !si; lista.style.display = si ? "flex" : "none"; boton.setAttribute("aria-expanded", si); };
     boton.onclick = () => mostrar(lista.hidden);
-    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); });
+    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); const o = e.target.closest("[data-opcion]"); if (o) abrirOpciones(o.dataset.opcion); });
     // Se cierra al elegir una opción, al hacer clic fuera o con Escape.
     document.addEventListener("click", e => { if (e.target !== boton) mostrar(false); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") mostrar(false); });
@@ -187,6 +221,7 @@
       _id: s.id, _version: s.version, folio: s.folio, status: s.status, motivo: s.motivo, cat: s.lista, sistema: s.sistema,
       eje: texto(s.eje), des: texto(s.des), forma: s.forma, esq: s.esquinas, flecha: s.flecha, nivel: s.nivel, material: s.material,
       cavEje: texto(s.cav_eje), cavDes: texto(s.cav_des), dientes: texto(s.dientes), sep: s.sep, sepEje: s.sep_eje,
+      aplicacion: s.aplicacion || "", acabado: s.acabado || "", tipoSuaje: s.tipo_suaje || "",
       cliente: s.cliente, vendedor: s.vendedor, notas: s.notas, producto: s.producto, promesa: s.promesa || "",
       proveedores: s.proveedores, proveedor: elegida?.proveedor || s.proveedores.join(", "),
       cots: s.cotizaciones.map(c => ({ id: c.id, prov: c.proveedor || "", precio: texto(c.precio), moneda: c.moneda, entrega: c.entrega || "", nota: c.nota, elegida: c.elegida })),
@@ -206,6 +241,7 @@
     const solicitudes = {};
     for (const s of sol) { const d = solicitud(s); solicitudes[d.folio] = d; marcar("compras", d.log.at(-1)); }
 
+    window.eticomOpciones = Object.fromEntries(Object.keys(OPCIONES).map(k => [k, cat[k] || []]));
     const catalogos = {};
     for (const c of CATALOGOS) {
       catalogos[c] = {};

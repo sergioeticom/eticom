@@ -42,4 +42,6 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Se pueden arrastrar correos .msg de Outlook (tambien .eml, .pdf, .txt). El archivo no se guarda.
 - Al leer una cotizacion se toma el precio y se cruza contra lo solicitado. El cruce solo se muestra en pantalla.
 - Probado con un ejemplo de Cocker (CRD Flexo). Falta un ejemplo de Rotometrics y uno con descuentos.
-- Pendiente de respuesta: PDF de trazo y Excel de solicitud con el formato de ETICOM (requiere campos nuevos en la base).
+- Hecho (sql/10): catalogos de tipo de suaje, acabado y tipo de aplicacion; esquema del rollo; PDF de trazo y Excel para proveedor. Sin codigo de cliente, consecutivo, producto, disenador ni correccion; sin forma de envio.
+- CRD Flexo es el distribuidor de Kocher + Beck: sus correos estan en ese proveedor.
+- Falta: dar de alta los materiales, envio de correos (ultima etapa).
