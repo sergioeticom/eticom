@@ -206,11 +206,6 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="bar" style="padding-top:4px"><button class="btn p" id="matNew" style="margin-left:auto">+ Agregar material</button></div>
   <div class="scroll"><table><thead><tr><th>Material</th><th>Ficha técnica</th><th>Estado</th><th></th></tr></thead><tbody id="matTb"></tbody></table></div>
 </section>
-<section class="wrap calc" id="destSec" hidden>
-  <div class="ch"><h2>Ingeniería y copias</h2><p>Personas que siempre reciben la solicitud de cotización con todas las especificaciones.</p></div>
-  <div class="bar" style="padding-top:4px"><button class="btn p" id="destNew" style="margin-left:auto">+ Agregar persona</button></div>
-  <div class="scroll"><table><thead><tr><th>Nombre o área</th><th>Correos</th><th>Estado</th><th></th></tr></thead><tbody id="destTb"></tbody></table></div>
-</section>
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="csum" id="compTipo" style="margin:0 0 8px"></div>
@@ -299,9 +294,9 @@ const STC={"Disponible":"var(--ok)","En reposición / reparación":"var(--amber)
 const PREFIX={"flexo-mx":["M"],"digital-mx":["DIG","DL"],"nilpeter-fa":["N"],"mo":["MO"],"flexo-mty":["MTY"],"digital-mty":["DMT"],"laser-dig":["SL"]};
 const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Número en producción","#":"Número en producción"};
 const PAGE=20;
-const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"],["destinatarios","Ingeniería","#2b3a67","#ffffff"]];
-const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales","destinatarios"]);
-const CATALOGO=new Set(["proveedores","vendedores","materiales","destinatarios"]); // se abren desde el botón Catálogos
+const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"]];
+const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales"]);
+const CATALOGO=new Set(["proveedores","vendedores","materiales"]); // se abren desde el botón Catálogos
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
@@ -364,9 +359,7 @@ async function doExport(id){
 const SURTE=["Suajes","Cilindros magnéticos","Cilindros impresores","Hot stamping / embosado","Suajes folding carton","Sellos sonrisa","Serigrafía"];
 let PROV={},VEND={},MAT={},DEST={};
 const destinatarios=()=>Object.entries(DEST).map(([id,p])=>({id,...p})).sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
-function renderDest(){
-  $("#destTb").innerHTML=destinatarios().map(p=>`<tr style="cursor:default"><td><b>${esc(p.nombre)}</b></td><td>${(p.correos||[]).map(esc).join("<br>")||'<span class="gap mid">Sin correos</span>'}</td><td>${p.activo===false?"Inactivo":"Activo"}</td><td><button class="btn s" data-dest="${esc(p.id)}">Editar</button></td></tr>`).join("")||`<tr><td colspan="4" style="padding:28px;text-align:center;color:var(--muted)">Todavía no hay personas. Agrega a quienes deben recibir cada solicitud.</td></tr>`;
-}
+
 // Sube archivos al espacio privado y regresa sus referencias
 const EXT=/\.(pdf|png|jpe?g|docx?|xlsx?|ai|eps|dxf|dwg|cdr|zip)$/i,ACEPTA=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.ai,.eps,.dxf,.dwg,.cdr,.zip";
 const archivoMalo=l=>{const x=l.find(a=>a.size>10485760||!EXT.test(a.name));return x?`No se puede adjuntar "${x.name}": máximo 10 MB, en PDF, imagen, Word, Excel, AI, EPS, DXF, DWG, CDR o ZIP.`:""};
@@ -398,8 +391,8 @@ function renderVend(){
 }
 // Misma ventana para los catálogos: "Surte" en proveedores, correos en proveedores y vendedores, archivos en materiales
 function editarProv(id,col="proveedores"){
-  const esProv=col==="proveedores",esMat=col==="materiales",esDest=col==="destinatarios",MAPA=esProv?PROV:esMat?MAT:esDest?DEST:VEND,que=esProv?"proveedor":esMat?"material":esDest?"destinatario":"vendedor";
-  const lista=esProv?proveedores:esMat?materiales:esDest?destinatarios:vendedores,pintar=esProv?renderProv:esMat?renderMat:esDest?renderDest:renderVend;
+  const esProv=col==="proveedores",esMat=col==="materiales",MAPA=esProv?PROV:esMat?MAT:VEND,que=esProv?"proveedor":esMat?"material":"vendedor";
+  const lista=esProv?proveedores:esMat?materiales:vendedores,pintar=esProv?renderProv:esMat?renderMat:renderVend;
   let archivos=[...(MAPA[id]?.archivos||[])];
   const p=MAPA[id]||{nombre:"",surte:[],correos:[],activo:true},d=document.createElement("dialog");
   d.innerHTML=`<div class="dh"><h3>${id?"Editar "+que:"Nuevo "+que}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
@@ -434,7 +427,6 @@ function editarProv(id,col="proveedores"){
 document.addEventListener("click",e=>{const b=e.target.closest("[data-prov]");if(b)editarProv(b.dataset.prov);else if(e.target.closest("#provNew"))editarProv("")});
 document.addEventListener("click",e=>{const a=e.target.closest("[data-ficha]");if(a){e.preventDefault();return abrirFicha(a.dataset.ficha)}
   const b=e.target.closest("[data-mat]");if(b)editarProv(b.dataset.mat,"materiales");else if(e.target.closest("#matNew"))editarProv("","materiales")});
-document.addEventListener("click",e=>{const b=e.target.closest("[data-dest]");if(b)editarProv(b.dataset.dest,"destinatarios");else if(e.target.closest("#destNew"))editarProv("","destinatarios")});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-vend]");if(b)editarProv(b.dataset.vend,"vendedores");else if(e.target.closest("#vendNew"))editarProv("","vendedores")});
 
 /* ---------- Trazo de suaje para el proveedor (PDF a escala 1:1) ---------- */
@@ -1270,8 +1262,8 @@ function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const de=sec==="destinatarios";$("#destSec").hidden=!de;if(de)renderDest();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma||de;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
-  if(ca||cm||co||ho||pr||ve||ma||de){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
+  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma||de;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  if(ca||cm||co||ho||pr||ve||ma){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
@@ -1545,7 +1537,7 @@ window.eticomCatalogos().then(({listas:d,cilindros,hojas})=>{
     db.collection("proveedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());PROV=o;if(sec==="proveedores")renderProv()},()=>{});
     db.collection("vendedores").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());VEND=o;if(sec==="vendedores")renderVend()},()=>{});
     db.collection("materiales").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());MAT=o;if(sec==="materiales")renderMat()},()=>{});
-    db.collection("destinatarios").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());DEST=o;if(sec==="destinatarios")renderDest()},()=>{});
+    db.collection("destinatarios").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());DEST=o},()=>{});
     db.collection("cilindros").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());cilOv=o;renderCil();if(sec==="distorsion")calc()},()=>{});
     db.collection("suajes").onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());overrides=o;render()},e=>{$("#mode").hidden=false;$("#mode").textContent="No se pudo leer la base compartida: "+(e?.message||"")});
   })();

@@ -346,7 +346,7 @@
       const p_id = conocidos[coleccion].has(clave) ? Number(clave) : null;
       if (coleccion === "proveedores") await rpc("et_guardar_proveedor", { p_id, p_nombre: d.nombre, p_surte: d.surte, p_correos: d.correos, p_activo: d.activo });
       else if (coleccion === "materiales") await rpc("et_guardar_material", { p_id, p_nombre: d.nombre, p_activo: d.activo, p_archivos: d.archivos });
-      else await rpc(coleccion === "vendedores" ? "et_guardar_vendedor" : "et_guardar_destinatario", { p_id, p_nombre: d.nombre, p_correos: d.correos, p_activo: d.activo });
+      else await rpc("et_guardar_vendedor", { p_id, p_nombre: d.nombre, p_correos: d.correos, p_activo: d.activo });
     } else if (coleccion === "suajes") {
       const x = fila.get(clave), ultimo = d.log?.at(-1);
       if (!x) {

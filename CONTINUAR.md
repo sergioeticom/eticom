@@ -77,3 +77,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - sql/25: Ingeniería puede generar suajes láser (solo en listas que se hacen en casa).
 - sql/26: perfiles solo administrador, ingeniería y producción. Producción: un usuario genérico, solo ve (permisos por definir). Ingeniería hace lo que iba a hacer Compras (sql/27, reemplaza la restricción de sql/25).
 - sql/28: el catálogo Ingeniería salió del menú; los correos se capturan en Usuarios (perfil Ingeniería). Usuario zcruz creado; falta que el administrador le ponga contraseña desde Usuarios.
+- sql/29: borradas et_destinatarios, et_destinatario_correos y et_guardar_destinatario. Los correos de Ingeniería salen solo de Usuarios.
