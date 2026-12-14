@@ -213,8 +213,6 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
 <section class="wrap calc" id="compSec" hidden>
   <div class="ch"><h2>Cotizaciones y compras</h2><p id="compUpd"></p></div>
   <div class="csum" id="compTipo" style="margin:0 0 8px"></div>
-  <div class="flow" id="compFlow"></div>
-  <div class="csum" id="compAl" style="margin:8px 0 0"></div>
   <div class="bar" style="padding-top:8px">
     <input id="compQ" type="search" placeholder="Buscar folio, cliente, medida, guía…" aria-label="Buscar solicitudes">
     <button class="btn p" id="compNew" style="margin-left:auto">+ Nueva solicitud de cotización</button>
@@ -342,7 +340,7 @@ function exportData(kind){
     return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map((t,i)=>[...(sinNo(c)?[String(i+1),...t.vals.slice(1)]:t.vals),t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
   if(kind==="cil"){const fa=cilG==="fa";return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
     headers:["Cilindro","Dientes","Piezas",...(fa?["Regular","Quick Change"]:[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?[c.q,c.qc]:[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
-  if(kind==="comp"){return {title:"Cotizaciones y compras"+(compF?" · "+compF:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
+  if(kind==="comp"){return {title:"Cotizaciones y compras"+(compT?" · "+TIPOS.find(x=>x[0]===compT)[1]:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
     rows:lastComp.map(r=>[r.folio,new Date(r.created).toLocaleDateString("es-MX"),catLabel(r.cat),`${r.eje} X ${r.des}`,r.cavEje||"",r.cavDes||"",r.dientes||"",r.sep??"",r.nivel||"",r.material||"",r.cliente||"",r.vendedor||"",r.proveedor||"",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"",r.pedido?.no||r.oc||"",(r.guias||[]).map(g=>`${g.carrier} ${g.num}${g.estado?" ("+g.estado+")":""}`).join(" · "),r.status,r.log?.at(-1)?.firma||"",prometido(r),alertas(r).map(a=>a[1]).join(" · ")]),
     num:new Set(["Cav. eje","Cav. desarrollo","Dientes","Separación (mm)"]),wide:new Set(["Cliente","Guías"])}}
   if(kind==="calc"){if(!lastCalc||!lastCalc.opts.length)return null;const L=lastCalc;
@@ -847,7 +845,7 @@ function calc(){
    (opts.length?`<div class="scroll"><table class="rtab"><thead><tr><th class="c">Cavidades al desarrollo</th><th class="c">Dientes</th><th class="c">Separación (mm)</th><th>¿Tengo el cilindro?</th></tr></thead><tbody>${opts.slice(0,400).map(o=>`<tr style="cursor:default"><td class="c"><b>${o.n}</b></td><td class="c"><b>${o.t}</b></td><td class="c"><span class="gap ${["ok","mid","out"][sc(o)]}">${f(o.gap)}</span></td><td>${haveTxt(o)}</td></tr>`).join("")}</tbody></table></div>`:"");
 }
 /* ---------- Cotizaciones y compras ---------- */
-let SOL={},compF="",compT="",lastComp=[];
+let SOL={},compT="",lastComp=[];
 const TIPOS=[["","Todos los tipos"],["Nuevo","Nuevas"],["Reposición","Reposición"],["Rechazo","Rechazadas"]];
 const tipoDe=r=>r.rep?.tipo||"Nuevo";
 const registroEnLista=r=>{const c=ALLCATS.find(x=>x.id===r.cat),h=c&&tools(c).find(x=>x.no===r.toolNo);if(!h)return catLabel(r.cat);if(!sinNo(c))return `${catLabel(r.cat)} No. ${r.toolNo}`;const p=prodIdx(c);return catLabel(r.cat)+(p>=0&&h.vals[p]?` · # ${h.vals[p]}`:"")};
@@ -871,32 +869,33 @@ function parecidos(c,eje,des){
     return {no:t.no,medida:t.vals[iM],cavEje:t.vals[iE]||"",cavDes:t.vals[iD]||"",dientes:t.vals[iT]||"",prod:t.vals[iP]||"",status:t.status,dif:de+dd}})
     .filter(Boolean).sort((a,b)=>a.dif-b.dif).slice(0,10);
 }
-let compA="";
 const DISENOS={}; // PDF de diseño elegido para el correo (solo en pantalla, no se guarda)
 const COTEJOS={}; // cruce de la última cotización leída (solo en pantalla, no se guarda)
-const ALERTAS=[["atrasado","Atrasados"],["quieto","Sin movimiento"]];
 const abierto=r=>!["Disponible","Cancelada"].includes(r.status);
 const prometido=r=>r.promesa||r.cot?.entrega||"";
 const fdia=f=>f?new Date(f+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"short"}):"—";
-function alertas(r){
-  if(!abierto(r))return [];
-  const out=[],f=prometido(r),dias=Math.floor((Date.now()-Math.max(r.created,...(r.log||[]).map(l=>l.t)))/864e5);
-  if(f&&f<new Date().toLocaleDateString("en-CA"))out.push(["atrasado","Atrasado",true]);
-  if(dias>=3)out.push(["quieto",dias+" días sin movimiento",false]);
-  return out;
+// Cada etapa tiene 24 horas para avanzar; sábados y domingos no cuentan. Desde "En tránsito" solo se sigue la guía.
+const PASO={"En cotización":"Sin cotización","Cotización recibida":"Falta confirmar el pedido","Pedido enviado":"Sin confirmación del proveedor","Trabajando herramental":"Sin guía de envío"};
+function horasHabiles(desde,hasta=Date.now()){
+  let t=desde,ms=0;
+  while(t<hasta){const d=new Date(t),manana=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),fin=Math.min(manana,hasta);
+    if(d.getDay()!==0&&d.getDay()!==6)ms+=fin-t;t=fin}
+  return ms/36e5;
 }
-const peso=r=>alertas(r).reduce((s,a)=>s+(a[0]==="atrasado"?100:a[2]?10:1),0);
+function alertas(r){
+  if(!PASO[r.status])return [];
+  const h=horasHabiles(Math.max(r.created,...(r.log||[]).map(l=>l.t))),dias=Math.floor(h/24);
+  return h>=24?[["vencido",`${PASO[r.status]} · ${dias} ${dias===1?"día":"días"}`,true]]:[];
+}
 function renderComp(){
   if(sec!=="compras")return;const todas=sols(),all=todas.filter(r=>!compT||tipoDe(r)===compT);const m=meta.compras;
   $("#compUpd").textContent="Última actualización: "+(m?`${fdate(m.t)} · ${m.firma||"Sin firma"}`:"Sin movimientos todavía");
   // Lo que ya llegó a Eticom sale de la lista de trabajo; se busca en la lista de cada herramienta
   const enLista=r=>!["Disponible","Cancelada"].includes(r.status);
-  $("#compFlow").innerHTML=[["","Todas",all.filter(enLista).length],["Pendientes","Pendientes",all.filter(abierto).length],...PSTAT.filter(([s])=>s!=="Disponible").map(([s])=>[s,s,all.filter(r=>r.status===s).length])].map(([k,l,n])=>`<button class="fstep" data-cf="${esc(k)}" aria-pressed="${k===compF}">${esc(l)}<b>${n}</b></button>`).join("");
   $("#compTipo").innerHTML=TIPOS.map(([k,l])=>`<button class="fstep" data-ct="${k}" aria-pressed="${k===compT}">${l}<b>${todas.filter(r=>enLista(r)&&(!k||tipoDe(r)===k)).length}</b></button>`).join("");
   const q=$("#compQ").value.trim().toLowerCase();
-  $("#compAl").innerHTML=ALERTAS.map(([k,l])=>`<button class="fstep" data-al="${k}" aria-pressed="${k===compA}">${l}<b>${all.filter(r=>alertas(r).some(a=>a[0]===k)).length}</b></button>`).join("");
-  const list=all.filter(r=>(!compF?enLista(r):(compF==="Pendientes"?abierto(r):r.status===compF))&&(!compA||alertas(r).some(a=>a[0]===compA))&&(!q||[r.folio,r.cliente,r.vendedor,r.producto,`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q)));
-  if(compF==="Pendientes"||compA)list.sort((a,b)=>peso(b)-peso(a));
+  // Al buscar se incluyen también las que ya llegaron o se cancelaron
+  const list=all.filter(r=>q?[r.folio,r.cliente,r.vendedor,r.producto,`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q):enLista(r));
   lastComp=list;
   $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${esc(r.eje)} X ${esc(r.des)}</td><td class="c">${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap ${a[2]?"mid":"out"}" style="display:inline-block;margin:0 4px 4px 0;font-size:12px">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
 }
@@ -1005,7 +1004,7 @@ async function openSolNew(base){
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
     if(trazo){DISENOS[folio]=trazo;try{await guardarTrazo(folio,trazo)}catch(x){toast("La solicitud se registró, pero el trazo no se guardó: cancélala y captúrala de nuevo.")}}
-    $("#dlgNew").close();compF="";compT="";renderComp();toast(`${folio} registrada`)};
+    $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada`)};
   // Copia de una solicitud cancelada: se llenan sus datos para cambiar solo lo necesario
   if(base){
     f.cat.value=base.cat;f.cat.onchange();
@@ -1496,9 +1495,7 @@ async function save(id,doc,act){
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click",e=>{
-  const al=e.target.closest("[data-al]");if(al){compA=compA===al.dataset.al?"":al.dataset.al;renderComp();return}
   const tp=e.target.closest("[data-ct]");if(tp){compT=tp.dataset.ct;renderComp();return}
-  const cf=e.target.closest("[data-cf]");if(cf){compF=cf.dataset.cf;renderComp();return}
   const so=e.target.closest("tr[data-sol]");if(so){openSol(so.dataset.sol);return}
   const xb=e.target.closest("[data-exp]");if(xb){doExport(xb.dataset.exp);return}
   const hg=e.target.closest("[data-hg]");if(hg){hojaPage=0;hojaG=hg.dataset.hg;renderHoja();return}
