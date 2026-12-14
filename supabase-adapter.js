@@ -334,6 +334,7 @@
   };
 
   // Solicitudes: cada acción llama a su función de la base.
+  window.eticomLeer = rpc; // consultas que no cambian nada
   window.eticomSol = async (funcion, args) => {
     try { return await rpc(funcion, args); }
     finally { await refrescar(); }
