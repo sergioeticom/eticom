@@ -224,7 +224,7 @@
       aplicacion: s.aplicacion || "", acabado: s.acabado || "", tipoSuaje: s.tipo_suaje || "",
       cliente: s.cliente, vendedor: s.vendedor, notas: s.notas, producto: s.producto, promesa: s.promesa || "",
       proveedores: s.proveedores, proveedor: elegida?.proveedor || s.proveedores.join(", "),
-      cots: s.cotizaciones.map(c => ({ id: c.id, prov: c.proveedor || "", precio: texto(c.precio), moneda: c.moneda, entrega: c.entrega || "", nota: c.nota, elegida: c.elegida })),
+      cots: s.cotizaciones.map(c => ({ id: c.id, prov: c.proveedor || "", precio: texto(c.precio), moneda: c.moneda, entrega: c.entrega || "", nota: c.nota, elegida: c.elegida, numero: c.numero_proveedor || "" })),
       cot: elegida && { precio: texto(elegida.precio), moneda: elegida.moneda, entrega: elegida.entrega || "" },
       pedido: s.pedido_no ? { no: s.pedido_no } : undefined,
       guias: s.guias.map(g => ({ id: g.id, num: g.numero, carrier: g.paqueteria || "Otra", tramo: g.tramo, estado: g.estado, t: ms(g.creado_en) })),

@@ -203,7 +203,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <button class="btn d" id="newBtn">+ Crear manualmente</button>
     <button class="btn s xbtn" data-exp="comp-xlsx">Excel</button><button class="btn s xbtn" data-exp="comp-pdf">PDF</button>
   </div>
-  <div class="scroll"><table class="ctab"><thead><tr><th>Folio</th><th>Fecha</th><th>Lista</th><th>Medida (mm)</th><th class="c">Cav. / Dientes</th><th>Cliente</th><th>Guías</th><th>Estatus</th><th>Último movimiento</th><th>Entrega estimada</th><th>Alertas</th></tr></thead><tbody id="compTb"></tbody></table></div>
+  <div class="scroll"><table class="ctab"><thead><tr><th>Folio</th><th>Fecha</th><th>Lista</th><th>Medida (mm)</th><th class="c">Cav. / Dientes</th><th>Cliente</th><th>Guías</th><th>Estatus</th><th>Último movimiento</th><th>Entrega esperada</th><th>Alertas</th></tr></thead><tbody id="compTb"></tbody></table></div>
   <p class="how" style="margin-top:12px">Cada solicitud nace "En cotización" y avanza: Cotización recibida, Pedido enviado, Trabajando herramental, En tránsito y Disponible. Cada paso queda en el historial con el usuario que lo hizo.</p>
 </section>
 <section class="wrap calc" id="cilSec" hidden>
@@ -321,7 +321,7 @@ function exportData(kind){
     return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map(t=>[...t.vals,t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
   if(kind==="cil"){const fa=cilG==="fa";return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
     headers:["Cilindro","Dientes","Piezas",...(fa?["Regular","Quick Change"]:[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?[c.q,c.qc]:[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
-  if(kind==="comp"){return {title:"Cotizaciones y compras"+(compF?" · "+compF:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega estimada","Alertas"],
+  if(kind==="comp"){return {title:"Cotizaciones y compras"+(compF?" · "+compF:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
     rows:lastComp.map(r=>[r.folio,new Date(r.created).toLocaleDateString("es-MX"),catLabel(r.cat),`${r.eje} X ${r.des}`,r.cavEje||"",r.cavDes||"",r.dientes||"",r.sep??"",r.nivel||"",r.material||"",r.cliente||"",r.vendedor||"",r.proveedor||"",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"",r.pedido?.no||r.oc||"",(r.guias||[]).map(g=>`${g.carrier} ${g.num}${g.estado?" ("+g.estado+")":""}`).join(" · "),r.status,r.log?.at(-1)?.firma||"",prometido(r),alertas(r).map(a=>a[1]).join(" · ")]),
     num:new Set(["Cav. eje","Cav. desarrollo","Dientes","Separación (mm)"]),wide:new Set(["Cliente","Guías"])}}
   if(kind==="calc"){if(!lastCalc||!lastCalc.opts.length)return null;const L=lastCalc;
@@ -442,15 +442,6 @@ async function bajarTrazo(r,error){
 }
 const aBase64=blob=>new Promise((ok,mal)=>{const l=new FileReader();l.onload=()=>ok(l.result.split(",")[1]);l.onerror=mal;l.readAsDataURL(blob)});
 // Solicitud de pedido (formato provisional, sin ser orden de compra oficial)
-async function makePedido(r,p){
-  await loadJs("lib/jspdf.umd.min.js");const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"letter"}),W=doc.internal.pageSize.getWidth();
-  doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ETICOM S.A. de C.V.",15,18);doc.setFontSize(13);doc.text("Solicitud de pedido "+p.no,15,26);
-  doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text(new Date().toLocaleDateString("es-MX"),W-15,18,{align:"right"});doc.setLineWidth(0.4);doc.line(15,30,W-15,30);
-  const filas=[["Proveedor",p.prov],["Referencia",r.folio],["Precio cotizado",`${p.precio} ${p.moneda}`],["Entrega estimada",p.entrega||"Por confirmar"],["Forma",r.forma],["Medida (eje x desarrollo)",`${r.eje} x ${r.des} mm`],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje x desarrollo",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Separación al eje",r.sepEje!=null?r.sepEje+" mm":""],["Separación al desarrollo",r.sep!=null?r.sep+" mm":""]].filter(x=>x[1]);
-  let y=40;filas.forEach(([k,v])=>{doc.setFont("helvetica","bold");doc.text(k+":",15,y);doc.setFont("helvetica","normal");doc.text(String(v),75,y);y+=7});
-  y+=6;doc.text(doc.splitTextToSize("Favor de proceder con la fabricación de este herramental y confirmarnos de recibido.",W-30),15,y);
-  return doc.output("blob");
-}
 // Ventana con el trazo a la vista; se guarda solo si se pide
 function verTrazo(data,fname,titulo="Trazo de suaje"){
   const url=URL.createObjectURL(new Blob([data],{type:"application/pdf"})),d=document.createElement("dialog");
@@ -614,18 +605,32 @@ async function makeCorreos(r,diseno){
   const td="border:1px solid #d0d3dc;padding:4px 12px";
   const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de cotizar la siguiente herramienta. Adjunto solicitud y diseño.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a sus comentarios. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
   const salida=[];
-  for(const prov of r.proveedores||[]){
-    const correos=proveedores().find(p=>p.nombre===prov)?.correos||[];
-    const limite="eticom-"+Date.now();
-    const partes=[`X-Unsent: 1`,`To: ${correos[0]||""}`,...(correos.length>1?[`Cc: ${correos.slice(1).join(", ")}`]:[]),
-      `Subject: ${await palabra(`COTIZACIÓN ${medida.toUpperCase()} MM ${r.forma} · ${r.folio}`)}`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
-      `--${limite}`,`Content-Type: text/html; charset=utf-8`,`Content-Transfer-Encoding: base64`,``,await texto(html)];
-    for(const [nombre,blob] of adjuntos)partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
-    partes.push(`--${limite}--`,``);
-    salida.push({prov,sinCorreo:!correos.length,nombre:`Correo_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})});
-  }
+  for(const prov of r.proveedores||[])salida.push(await borradorEml(r,prov,`COTIZACIÓN ${medida.toUpperCase()} MM ${r.forma} · ${r.folio}`,html,adjuntos,"Correo"));
   return salida;
 }
+// Borrador de Outlook (.eml sin enviar) para un proveedor: el primer correo del catálogo en «Para» y los demás en copia
+async function borradorEml(r,prov,asunto,html,adjuntos,prefijo){
+  const b64=async b=>(await aBase64(b)).replace(/.{76}/g,"$&\r\n");
+  const correos=proveedores().find(p=>p.nombre===prov)?.correos||[];
+  const limite="eticom-"+Date.now();
+  const partes=[`X-Unsent: 1`,`To: ${correos[0]||""}`,...(correos.length>1?[`Cc: ${correos.slice(1).join(", ")}`]:[]),
+    `Subject: =?UTF-8?B?${await aBase64(new Blob([asunto]))}?=`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
+    `--${limite}`,`Content-Type: text/html; charset=utf-8`,`Content-Transfer-Encoding: base64`,``,await b64(new Blob([html]))];
+  for(const [nombre,blob] of adjuntos)partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
+  partes.push(`--${limite}--`,``);
+  return {prov,sinCorreo:!correos.length,nombre:`${prefijo}_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})};
+}
+// Correo que confirma el pedido al proveedor elegido
+function makeConfirmacion(r,p){
+  const fecha=new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
+  const tabla=[["Número de solicitud ETICOM",r.folio],...(p.numero?[["Número de cotización",p.numero]]:[]),["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Precio cotizado",`${p.precio} ${p.moneda}`],["Entrega esperada",fecha]];
+  const td="border:1px solid #d0d3dc;padding:4px 12px";
+  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · ${r.folio}`,html,[],"Pedido");
+}
+// Entrega esperada: 8 días a partir de que se confirma el pedido
+const entregaEsperada=()=>{const d=new Date();d.setDate(d.getDate()+8);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-")};
+
 // Excel con diseño: se arma el archivo aquí porque la librería mini no permite dar estilo
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function zipSimple(archivos){
@@ -906,7 +911,7 @@ async function openSolNew(){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega estimada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const st=r.status,cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
   const zona={"En cotización":"Arrastra aquí el correo o PDF con la cotización","Cotización recibida":"Arrastra aquí otra cotización","Pedido enviado":"Arrastra aquí la confirmación del proveedor","Trabajando herramental":"Arrastra aquí el correo de envío","En tránsito":"Arrastra aquí otro correo de envío"}[st];
   const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
@@ -916,8 +921,8 @@ async function openSol(id){
    ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
-      <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>Entrega estimada<input data-c="entrega" type="date" value="${esc(c.entrega||"")}"></label>
-      <button type="button" class="btn ${c.elegida?"d":"p"}" data-elegir="${i}">${c.elegida?"✓ Precio confirmado":"Confirmar precio"}</button>${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
+      <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label><label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>
+      <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
@@ -932,8 +937,7 @@ async function openSol(id){
     ${st==="Trabajando herramental"||st==="En tránsito"?`<div class="sec-t">Guía de envío</div><label>Número de guía<input name="gnum"></label><label>Paquetería<select name="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select name="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Agregar guía</button></div>`:""}
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  const pedir=st==="Cotización recibida"&&elegida;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${pedir?`<button class="btn d" id="pver">Ver pedido</button><button class="btn s" id="pmano">Marcar como enviado</button><button class="btn p" id="penv">Generar y enviar pedido</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
+  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if(f.gnum)f.gnum.oninput=()=>{const c=guessCarrier(f.gnum.value);if(c)f.gcar.value=c};
@@ -968,7 +972,8 @@ async function openSol(id){
         COTEJOS[id]=cotejarCotizacion(texto,r);
         const distinto=COTEJOS[id].some(x=>x.ok===false);
         const nota=p?(distinto?"Precio leído del correo. Ojo: hay datos distintos a lo solicitado.":"Precio leído del correo o PDF. Revísalo antes de confirmar."):c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
-        return avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
+        const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
+        return avanzar("et_guardar_cotizacion",{p_numero:num||null,p_cotizacion:null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
       }
       if(st==="Pedido enviado")return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo);
       const g=buscarGuia(texto),nueva=g&&!(r.guias||[]).some(x=>x.num===g.num);
@@ -985,30 +990,26 @@ async function openSol(id){
     $("#leer").onclick=()=>{const t=$("#pegado").value.trim();if(t)llegoCorreo(t)};
   }
   // Lo capturado en pantalla, para no perder cambios sin confirmar
-  const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio"),moneda:v("moneda"),entrega:v("entrega")}});
+  const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio"),moneda:v("moneda"),numero:v("numero")}});
   $("#tbody").querySelectorAll("[data-elegir]").forEach(b=>b.onclick=()=>{const i=+b.dataset.elegir,l=leidas(),c=l[i],n=parseFloat(c.precio.replace(/,/g,""));
     if(!c.prov)return $("#aerr").textContent="Elige el proveedor de esa cotización.";
     if(!(n>0))return $("#aerr").textContent="Captura el precio.";
-    avanzar("et_guardar_cotizacion",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:n,p_moneda:c.moneda,p_entrega:c.entrega||null,p_elegir:true},`Precio confirmado: ${c.precio} ${c.moneda} (${c.prov})`)});
+    confirmarPedido(b,c,n)});
+  const descargar=async correo=>{const dl=await window.claude.use("downloads");await dl.save({filename:correo.nombre,data:correo.data})};
+  const avisoCorreo=x=>"Borrador de confirmación descargado: ábrelo para revisarlo y enviarlo en Outlook."+(x.sinCorreo?" Falta capturar el correo de "+x.prov+".":"");
+  // Un solo paso: registra el pedido en la base y abre el correo para el proveedor
+  async function confirmarPedido(boton,c,precio){
+    boton.disabled=true;
+    try{
+      const correo=await makeConfirmacion(r,{prov:c.prov,precio:c.precio,moneda:c.moneda,numero:c.numero,entrega:entregaEsperada()});
+      if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||null},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
+      await descargar(correo);await openSol(id);$("#aerr").textContent=avisoCorreo(correo);
+    }catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo confirmar: "+(x?.message||x)}
+  }
+  if($("#cmail"))$("#cmail").onclick=async()=>{try{const x=await makeConfirmacion(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero:elegida.numero,entrega:r.promesa||entregaEsperada()});await descargar(x);$("#aerr").textContent=avisoCorreo(x)}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#manual"))$("#manual").onclick=()=>avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:r.proveedores?.length===1?r.proveedores[0]:null,p_precio:null,p_moneda:"USD"},"Cotización capturada a mano");
   if($("#gadd"))$("#gadd").onclick=()=>{const num=f.gnum.value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
     avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:f.gcar.value,p_tramo:f.gtramo.value},`Guía ${f.gcar.value} ${num}`)};
-  if(pedir){
-    const pedido={no:"PED-"+r.folio.slice(4),prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,entrega:elegida.entrega||""};
-    const listo=["et_registrar_pedido",{p_nota:null}];
-    $("#pver").onclick=async()=>{try{verTrazo(await makePedido(r,pedido),`ETICOM_Solicitud_de_pedido_${pedido.no}.pdf`,"Solicitud de pedido")}catch(x){$("#aerr").textContent="No se pudo generar: "+(x?.message||x)}};
-    $("#pmano").onclick=()=>{if(confirm(`¿Ya enviaste la solicitud de pedido ${pedido.no} a ${pedido.prov}?`))avanzar(...listo,`Pedido ${pedido.no} enviado por fuera a ${pedido.prov}`)};
-    $("#penv").onclick=async e=>{if(!confirm(`Se enviará la solicitud de pedido ${pedido.no} a ${pedido.prov} por ${pedido.precio} ${pedido.moneda}. ¿Enviar?`))return;
-      const error=m=>$("#aerr").textContent=m;e.target.disabled=true;error("Enviando pedido…");
-      try{
-        const t=datosTrazo(r,()=>{});
-        const x=await window.eticomCorreo({trazo:t?await aBase64(await makeTrazo(t)):null,tipo:"pedido",folio:r.folio,pedido:await aBase64(await makePedido(r,pedido)),prov:pedido.prov});
-        e.target.disabled=false;
-        if(!x.configurado)return error("No se envió: falta que Sistemas conecte Microsoft 365. Guarda el PDF desde «Ver pedido», mándalo tú y usa «Marcar como enviado».");
-        if(!x.enviados.length)return error(x.sinCorreo.length?`No se envió: ${pedido.prov} no tiene correo capturado.`:"Falló el envío del pedido.");
-        avanzar(...listo,`Pedido ${pedido.no} enviado a ${pedido.prov}`);
-      }catch(x){e.target.disabled=false;error("No se pudo enviar: "+(x?.message||x))}};
-  }
   if($("#sent"))$("#sent").onclick=async()=>{const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
     const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
       const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
