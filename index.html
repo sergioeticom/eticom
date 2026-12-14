@@ -838,7 +838,7 @@ async function openSolNew(){
    <label id="ldis">Trazo de suaje (PDF)<input name="diseno" type="file" accept=".pdf,application/pdf" style="font-size:13px"><small id="disok" style="color:var(--muted);overflow-wrap:anywhere"></small></label>
    <div class="w"><b style="font-size:13px">Posición en el rollo</b><div id="esq-rollo" style="max-width:430px"></div></div>
    <div class="sec-t">Cliente y proveedor</div>
-   <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
+   <label>Cliente<input name="cliente" required></label><label>Vendedor<select name="vendedor" required><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
    <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o varios</span><div id="sprov" class="chks">${proveedoresDe("Suajes").map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}">${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de suajes. Agrégalos en Proveedores.</span>'}</div></div>
    <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
    ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
@@ -881,6 +881,10 @@ async function openSolNew(){
     bajarTrazo({folio:"",eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep"),sepEje:g("sepEje"),sistema:g("sistema"),cliente:g("cliente"),tipoSuaje:g("tipoSuaje"),acabado:g("acabado")},m=>$("#serr2").textContent=m)};
   const elegidos=()=>[...f.querySelectorAll('[name="prov"]:checked')].map(i=>i.value);
   $("#ssave").onclick=async()=>{
+    // Todo es obligatorio menos las notas (el trazo, solo si la forma no se dibuja)
+    const falta=[...f.querySelectorAll("input,select")].find(c=>c.name&&!["notas","prov"].includes(c.name)&&(c.name!=="diseno"||c.required)&&!c.value.trim());
+    if(falta){const nombre=falta.closest("label")?.firstChild?.textContent.trim()||falta.name;falta.focus();
+      $("#serr2").textContent="Falta capturar: "+nombre+(falta.name==="sep"?" (se calcula con la medida, las cavidades y los dientes).":".");return}
     if(!f.reportValidity())return;
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
     const trazo=f.diseno.files[0];
