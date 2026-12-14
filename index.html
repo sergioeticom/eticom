@@ -993,7 +993,7 @@ async function openSol(id){
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
+  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
@@ -1091,8 +1091,20 @@ async function openSol(id){
     const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
       const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
       if(/^Cliente$/i.test(h))return r.cliente;if(/^Vendedor$/i.test(h))return r.vendedor;if(isObs(h))return r.folio;return null};
-    pv.folio=r.folio;pv.onSaved=async(cc,no)=>{try{await window.eticomSol("et_registrar_entrada",{p_id:r._id,p_version:r._version,p_lista:cc.id,p_numero:String(no)})}catch(e){toast(`${r.folio}: ${e?.message||"no se pudo registrar la entrada"}`)}renderComp()};
-    $("#dlgTool").close();await formFor(c,pv);$("#dlgNew").showModal()};
+    const pi=prodIdx(c);$("#dlgTool").close();
+    $("#nh").textContent=`Registrar entrada · ${r.folio}`;
+    $("#nb").innerHTML=`<p style="margin-top:0">${esc(r.eje)} X ${esc(r.des)} mm · ${esc(r.forma)} · se agrega a <b>${esc(catLabel(c.id))}</b> como Disponible.</p><form class="form" id="nform" autocomplete="off"><label class="w">Número en producción (consecutivo en el almacén de Eticom)<input name="num" required></label></form><p class="err" id="nerr"></p>`;
+    $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="save">Registrar entrada</button>`;
+    const guardar=async()=>{const fm=$("#nform");if(!fm.reportValidity())return;const num=fm.elements.num.value.trim();
+      if(!num)return $("#nerr").textContent="Escribe el número en producción.";
+      if(pi<0)return $("#nerr").textContent="Esta lista no tiene columna de número en producción.";
+      if(dups(c)[num.toUpperCase()])return $("#nerr").textContent=`El número ${num} ya existe en ${catLabel(c.id)}. Usa otro.`;
+      $("#save").disabled=true;
+      try{await window.eticomSol("et_entrada_suaje",{p_id:r._id,p_version:r._version,p_lista:c.id,p_valores:c.headers.map((h,i)=>i===pi?num:String(pv(h)??"").trim())})}
+      catch(e){$("#save").disabled=false;return $("#nerr").textContent="No se pudo registrar: "+(e?.message||"sin permiso")}
+      $("#dlgNew").close();renderComp();toast(`${r.folio}: Disponible · número ${num}`)};
+    $("#save").onclick=guardar;$("#nform").onsubmit=e=>{e.preventDefault();guardar()};
+    $("#dlgNew").showModal();$("#nform").elements.num.focus()};
   $("#dlgTool").showModal();
 }
 /* ---------- Cilindros magnéticos ---------- */
@@ -1256,7 +1268,7 @@ function openNew(){
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button>`;
   $("#dlgNew").showModal();
 }
-async function formFor(c,preset){
+async function formFor(c){
   const fm0=await myName();
   const f=c.headers.indexOf("Forma"),pi=prodIdx(c),pres=PREFIX[c.id]||[""];
   const opts=i=>[...new Set(tools(c).map(t=>String(t.vals[i]).trim()).filter(v=>v&&v.length<30))].sort().slice(0,40);
@@ -1277,8 +1289,6 @@ async function formFor(c,preset){
    `<label>Estatus inicial<select name="status">${STATUSES.map(s=>`<option>${s}</option>`).join("")}</select></label>${firmaField(fm0)}</form><p class="err" id="nerr"></p>`;
   $("#nf").innerHTML=`<button class="btn s" id="back">← Cambiar categoría</button><button class="btn p" id="save">Guardar herramienta</button>`;
   $("#back").onclick=openNew;
-  if(preset){const fm=$("#nform");c.headers.forEach((h,i)=>{const v=preset(h);if(v!=null&&v!==""&&fm.elements["h"+i]){const el=fm.elements["h"+i];if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===String(v)))el.add(new Option(v,v));el.value=v}});$("#back").hidden=true;
-    $("#nb").insertAdjacentHTML("afterbegin",`<p class="notice" style="margin:0 0 12px">Datos tomados de la solicitud ${esc(preset.folio)}. Revisa y completa lo que falte, como el número de producción.</p>`)}
   $("#save").onclick=async()=>{
     const fm=$("#nform");if(!fm.reportValidity())return;
     const vals={};c.headers.forEach((h,i)=>{if(i)vals[h]=String(fm.elements["h"+i].value).trim()});
@@ -1287,7 +1297,7 @@ async function formFor(c,preset){
     const firma=fm.elements.firma.value.trim();lsSet("firma",firma);
     const doc={cat:c.id,no,created:true,vals,status:fm.elements.status.value,updatedAt:Date.now(),log:[{t:Date.now(),by:me,firma,a:"Alta de herramienta · "+fm.elements.status.value}]};
     if(!await save(key(c.id,no),doc,{firma,a:`Alta del No. ${no}${pi>=0?" ("+vals[c.headers[pi]]+")":""}`}))return;
-    $("#dlgNew").close();if(preset){await preset.onSaved(c,doc.no,firma)}else render();toast(`Registro creado en ${c.label} (No. ${doc.no})`);
+    $("#dlgNew").close();render();toast(`Registro creado en ${c.label} (No. ${doc.no})`);
   };
 }
 
