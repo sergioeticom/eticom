@@ -54,26 +54,25 @@
     `<label>${texto}<input name="${nombre}" type="password" autocomplete="new-password" minlength="4" ${obligatorio ? "required" : ""}></label>`;
   const PERFILES = { administrador: "Administrador", compras: "Compras", vendedor: "Vendedor", ingenieria: "Ingeniería", consulta: "Consulta" };
 
-  function abrirCuenta(yo) {
-    const d = ventana("Mi cuenta", `
-      <p style="margin-top:0">${h(yo.nombre)} · usuario <b>${h(yo.usuario)}</b> · ${h(PERFILES[yo.perfil])}</p>
-      <form class="form"><div class="sec-t">Cambiar contraseña</div>
-        <label>Contraseña actual<input name="actual" type="password" autocomplete="current-password" required></label>
-        ${campoClave("a", "Nueva contraseña o PIN (mínimo 4)")}${campoClave("b", "Repetir")}
-        <button class="btn p">Cambiar contraseña</button></form>`);
-    const f = d.querySelector("form");
-    f.onsubmit = e => {
-      e.preventDefault();
-      intentar(d, async () => {
-        if (f.a.value !== f.b.value) return "Las contraseñas no coinciden.";
-        const x = await rpc("et_cambiar_clave", { p_actual: f.actual.value, p_nueva: f.a.value });
-        if (!x.ok) return x.error;
-        f.reset();
-        return "Contraseña actualizada.";
-      });
-    };
+  // Botón "Catálogos": reúne usuarios, proveedores, vendedores, materiales e ingeniería.
+  function catalogos(donde, yo) {
+    const caja = document.createElement("div");
+    caja.style.position = "relative";
+    caja.innerHTML = `<button type="button" class="btn s" id="catBtn" aria-haspopup="true" aria-expanded="false">Catálogos ▾</button>
+      <div hidden style="position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:none;flex-direction:column;gap:6px;min-width:190px;padding:8px;background:#fff;border:1px solid #dde0e7;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)">
+        ${yo.perfil === "administrador" ? '<button type="button" class="btn s" data-usuarios>Usuarios</button>' : ""}
+        ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"], ["destinatarios", "Ingeniería"]]
+          .map(([k, l]) => `<button type="button" class="btn s" data-sec="${k}">${l}</button>`).join("")}
+      </div>`;
+    const boton = caja.querySelector("#catBtn"), lista = boton.nextElementSibling;
+    const mostrar = si => { lista.hidden = !si; lista.style.display = si ? "flex" : "none"; boton.setAttribute("aria-expanded", si); };
+    boton.onclick = () => mostrar(lista.hidden);
+    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); });
+    // Se cierra al elegir una opción, al hacer clic fuera o con Escape.
+    document.addEventListener("click", e => { if (e.target !== boton) mostrar(false); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") mostrar(false); });
+    donde.appendChild(caja);
   }
-
   function abrirUsuarios() {
     const d = ventana("Usuarios", `
       <div data-lista></div>
@@ -131,8 +130,7 @@
       b.onclick = alClic;
       acciones.appendChild(b);
     };
-    if (yo.perfil === "administrador") boton("Usuarios", abrirUsuarios);
-    boton("Mi cuenta", () => abrirCuenta(yo));
+    catalogos(acciones, yo);
     boton("Salir", async () => {
       try { await sb.rpc("et_cerrar_sesion", { p_token: token }); } catch (e) {}
       guardarToken(null);

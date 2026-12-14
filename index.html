@@ -278,6 +278,7 @@ const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Nú
 const PAGE=20;
 const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"],["destinatarios","Ingeniería","#2b3a67","#ffffff"]];
 const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales","destinatarios"]);
+const CATALOGO=new Set(["proveedores","vendedores","materiales","destinatarios"]); // se abren desde el botón Catálogos
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
 /* ---------- Listas de consulta (folding, sellos, serigrafía) ---------- */
@@ -868,7 +869,7 @@ function initCalc(){if($("#cgr").dataset.on)return;$("#cgr").dataset.on=1;
   $("#cgr").innerHTML=`<legend>Revisar si tengo cilindro en</legend>`+Object.entries(CIL_GRUPOS).map(([k,l])=>`<label><input type="checkbox" value="${k}" checked> ${l} <small style="color:var(--muted)">(${cyl().filter(c=>c.g===k&&c.tot>0).length})</small></label>`).join("");
   $("#cform").addEventListener("input",calc);$("#cform").addEventListener("submit",e=>e.preventDefault());calc()}
 function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
-  $("#topmenu").innerHTML=SECS.filter(x=>TOP.has(x[0])).map(([k,l])=>`<button class="btn ${k===sec?"d":"s"}" data-sec="${k}" aria-current="${k===sec}">${l}</button>`).join("");
+  $("#catBtn")?.classList.toggle("d",CATALOGO.has(sec));$("#topmenu").innerHTML=SECS.filter(x=>TOP.has(x[0])&&!CATALOGO.has(x[0])).map(([k,l])=>`<button class="btn ${k===sec?"d":"s"}" data-sec="${k}" aria-current="${k===sec}">${l}</button>`).join("");
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
