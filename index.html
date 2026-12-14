@@ -68,6 +68,7 @@ tr.note td{background:light-dark(#fff6e3,#2b2618);color:var(--ink);font-weight:7
 .st-rep{background:light-dark(#fdf1d9,#3a2f17);color:light-dark(#8a5a00,#f0c060)}
 .st-tran{background:light-dark(#e4e9f6,#1f2740);color:light-dark(#4263b0,#9db3ea)}
 .st-rech{background:light-dark(#fbe3e3,#3d1f1f);color:light-dark(#a82a2a,#f09a9a)}
+.gap.rojo{background:light-dark(#fbe3e3,#3d1f1f);color:light-dark(#a82a2a,#f09a9a)}
 .st-baja{background:light-dark(#eceef2,#2a2d36);color:light-dark(#5a5f70,#a8adbf)}
 .new{font-size:11px;background:var(--orange);color:var(--deep);border-radius:4px;padding:1px 5px;margin-left:6px;font-weight:700}
 .dup{color:var(--err);font-weight:700}
@@ -875,7 +876,7 @@ const abierto=r=>!["Disponible","Cancelada"].includes(r.status);
 const prometido=r=>r.promesa||r.cot?.entrega||"";
 const fdia=f=>f?new Date(f+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"short"}):"—";
 // Cada etapa tiene 24 horas para avanzar; sábados y domingos no cuentan. Desde "En tránsito" solo se sigue la guía.
-const PASO={"En cotización":"Sin cotización","Cotización recibida":"Falta confirmar el pedido","Pedido enviado":"Sin confirmación del proveedor","Trabajando herramental":"Sin guía de envío"};
+const PASO={"En cotización":"sin cotización","Cotización recibida":"sin confirmar pedido","Pedido enviado":"sin confirmación","Trabajando herramental":"sin guía"};
 function horasHabiles(desde,hasta=Date.now()){
   let t=desde,ms=0;
   while(t<hasta){const d=new Date(t),manana=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),fin=Math.min(manana,hasta);
@@ -884,8 +885,8 @@ function horasHabiles(desde,hasta=Date.now()){
 }
 function alertas(r){
   if(!PASO[r.status])return [];
-  const h=horasHabiles(Math.max(r.created,...(r.log||[]).map(l=>l.t))),dias=Math.floor(h/24);
-  return h>=24?[["vencido",`${PASO[r.status]} · ${dias} ${dias===1?"día":"días"}`,true]]:[];
+  const h=horasHabiles(Math.max(r.created,...(r.log||[]).map(l=>l.t)));
+  return h>=24?[["vencido",`${Math.floor(h/24)*24} horas ${PASO[r.status]}`]]:[];
 }
 function renderComp(){
   if(sec!=="compras")return;const todas=sols(),all=todas.filter(r=>!compT||tipoDe(r)===compT);const m=meta.compras;
@@ -897,7 +898,7 @@ function renderComp(){
   // Al buscar se incluyen también las que ya llegaron o se cancelaron
   const list=all.filter(r=>q?[r.folio,r.cliente,r.vendedor,r.producto,`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q):enLista(r));
   lastComp=list;
-  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${esc(r.eje)} X ${esc(r.des)}</td><td class="c">${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap ${a[2]?"mid":"out"}" style="display:inline-block;margin:0 4px 4px 0;font-size:12px">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
+  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${esc(r.eje)} X ${esc(r.des)}</td><td class="c">${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap rojo" style="display:inline-block;margin:0 4px 4px 0">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
 }
 const numero=v=>parseFloat(String(v??"").replace(/,/g,""))||null;
 // Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
