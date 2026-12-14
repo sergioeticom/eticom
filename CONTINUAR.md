@@ -65,3 +65,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - sql/17: borradas de la base la columna y la función de la salida de fábrica (autorizado por Sergio).
 - Entrada de suajes (sql/18): en una solicitud En tránsito, "Registrar entrada" solo pide el número en producción; la herramienta se agrega a la lista con los datos de la solicitud y queda Disponible.
 - Cancelaciones (sql/19): en cotización se cancela directo; con pedido confirmado queda "Cancelación pendiente" hasta que un administrador, con su contraseña, anote la respuesta del proveedor. En tránsito ya no se cancela. Los correos adjuntan solicitud y trazo.
+- Registrar entrada también verifica el número grabado: con Rotometrics muestra el de su pedido y hay que confirmar que coincide; con los demás proveedores se escribe. Pendiente decidir qué hacer si el de Rotometrics no coincide.

@@ -1116,19 +1116,24 @@ async function openSol(id){
       const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
       if(/^Cliente$/i.test(h))return r.cliente;if(/^Vendedor$/i.test(h))return r.vendedor;if(isObs(h))return r.folio;return null};
     const pi=prodIdx(c);$("#dlgTool").close();
+    // Rotometrics informa el número que graba en la herramienta; con los demás proveedores se captura al recibirla
+    const grabado=/rotometrics/i.test(r.proveedor||"")?r.serie:"";
     $("#nh").textContent=`Registrar entrada · ${r.folio}`;
-    $("#nb").innerHTML=`<p style="margin-top:0">${esc(r.eje)} X ${esc(r.des)} mm · ${esc(r.forma)} · se agrega a <b>${esc(catLabel(c.id))}</b> como Disponible.</p><form class="form" id="nform" autocomplete="off"><label class="w">Número en producción (consecutivo en el almacén de Eticom)<input name="num" required></label></form><p class="err" id="nerr"></p>`;
+    $("#nb").innerHTML=`<p style="margin-top:0">${esc(r.eje)} X ${esc(r.des)} mm · ${esc(r.forma)} · se agrega a <b>${esc(catLabel(c.id))}</b> como Disponible.</p><form class="form" id="nform" autocomplete="off">${grabado?`<div class="w"><small>Número grabado en la herramienta, según Rotometrics</small><p style="margin:4px 0;font-size:20px"><b>${esc(grabado)}</b></p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="coincide" required style="width:auto;min-height:0">Sí, coincide con el número grabado en la herramienta</label></div>`:`<label class="w">Favor de escribir el número grabado en la herramienta<input name="serie" required></label>`}<label class="w">Número en producción (consecutivo en el almacén de Eticom)<input name="num" required></label></form><p class="err" id="nerr"></p>`;
     $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="save">Registrar entrada</button>`;
     const guardar=async()=>{const fm=$("#nform");if(!fm.reportValidity())return;const num=fm.elements.num.value.trim();
       if(!num)return $("#nerr").textContent="Escribe el número en producción.";
       if(pi<0)return $("#nerr").textContent="Esta lista no tiene columna de número en producción.";
       if(dups(c)[num.toUpperCase()])return $("#nerr").textContent=`El número ${num} ya existe en ${catLabel(c.id)}. Usa otro.`;
+      const serie=grabado?"":fm.elements.serie.value.trim();
+      if(!grabado&&!serie)return $("#nerr").textContent="Escribe el número grabado en la herramienta.";
       $("#save").disabled=true;
-      try{await window.eticomSol("et_entrada_suaje",{p_id:r._id,p_version:r._version,p_lista:c.id,p_valores:c.headers.map((h,i)=>i===pi?num:String(pv(h)??"").trim())})}
+      try{if(serie)await window.eticomSol("et_guardar_datos_pedido",{p_folio:r.folio,p_numero_pedido:null,p_numero_serie:serie});
+        await window.eticomSol("et_entrada_suaje",{p_id:r._id,p_version:r._version,p_lista:c.id,p_valores:c.headers.map((h,i)=>i===pi?num:String(pv(h)??"").trim())})}
       catch(e){$("#save").disabled=false;return $("#nerr").textContent="No se pudo registrar: "+(e?.message||"sin permiso")}
       $("#dlgNew").close();renderComp();toast(`${r.folio}: Disponible · número ${num}`)};
     $("#save").onclick=guardar;$("#nform").onsubmit=e=>{e.preventDefault();guardar()};
-    $("#dlgNew").showModal();$("#nform").elements.num.focus()};
+    $("#dlgNew").showModal();$("#nform").elements[grabado?"coincide":"serie"].focus()};
   $("#dlgTool").showModal();
 }
 /* ---------- Cilindros magnéticos ---------- */
