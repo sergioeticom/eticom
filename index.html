@@ -618,7 +618,7 @@ async function makeCorreos(r,diseno){
     const correos=proveedores().find(p=>p.nombre===prov)?.correos||[];
     const limite="eticom-"+Date.now();
     const partes=[`X-Unsent: 1`,`To: ${correos[0]||""}`,...(correos.length>1?[`Cc: ${correos.slice(1).join(", ")}`]:[]),
-      `Subject: ${await palabra(`COTIZACIÓN ${medida.toUpperCase()} · ${r.folio}`)}`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
+      `Subject: ${await palabra(`COTIZACIÓN ${medida.toUpperCase()} MM ${r.forma} · ${r.folio}`)}`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
       `--${limite}`,`Content-Type: text/html; charset=utf-8`,`Content-Transfer-Encoding: base64`,``,await texto(html)];
     for(const [nombre,blob] of adjuntos)partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
     partes.push(`--${limite}--`,``);
