@@ -659,6 +659,7 @@ function parecidos(c,eje,des){
     .filter(Boolean).sort((a,b)=>a.dif-b.dif).slice(0,10);
 }
 let compA="";
+const COTEJOS={}; // cruce de la última cotización leída (solo en pantalla, no se guarda)
 const ALERTAS=[["atrasado","Atrasados"],["quieto","Sin movimiento"]];
 const abierto=r=>!["Disponible","Cancelada"].includes(r.status);
 const prometido=r=>r.promesa||r.cot?.entrega||"";
@@ -774,7 +775,7 @@ async function openSol(id){
   const zona={"En cotización":"Arrastra aquí el correo o PDF con la cotización","Cotización recibida":"Arrastra aquí otra cotización","Pedido enviado":"Arrastra aquí la confirmación del proveedor","Trabajando herramental":"Arrastra aquí el correo de envío","En tránsito":"Arrastra aquí otro correo de envío"}[st];
   const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
   const bloque=`${zona?`<b style="font-size:13px">Correos del proveedor</b>
-    <label class="drop" id="drop">${zona}<br><small style="color:var(--muted)">o haz clic para elegir el archivo (.eml, .pdf o .txt)</small><input type="file" id="dropf" accept=".eml,.msg,.txt,.pdf" hidden></label>
+    <label class="drop" id="drop">${zona}<br><small style="color:var(--muted)">o haz clic para elegir el archivo (.msg de Outlook, .eml, .pdf o .txt)</small><input type="file" id="dropf" accept=".msg,.eml,.txt,.pdf" hidden></label>
     <details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
    ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
@@ -783,6 +784,7 @@ async function openSol(id){
       <button type="button" class="btn ${c.elegida?"d":"p"}" data-elegir="${i}">${c.elegida?"✓ Precio confirmado":"Confirmar precio"}</button>${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
+   ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
    ${cotizando?`<div><button type="button" class="btn s" id="manual" style="margin:4px 0 10px">+ Capturar cotización a mano</button></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
@@ -813,8 +815,7 @@ async function openSol(id){
   const avanzar=async(funcion,args,a,aviso)=>{if(!await commit(funcion,args,a))return;await openSol(id);if(aviso)$("#aerr").textContent=aviso};
   const llegoCorreo=async entrada=>{
     const error=m=>$("#aerr").textContent=m,esArchivo=typeof entrada!=="string";
-    if(esArchivo&&/\.msg$/i.test(entrada.name))return error("Los archivos .msg no se pueden leer. Guarda el correo como .eml o pega su texto.");
-    if(esArchivo&&!/\.(eml|txt|pdf)$/i.test(entrada.name))return error("Usa un correo (.eml o .txt) o un PDF.");
+    if(esArchivo&&!/\.(msg|eml|txt|pdf)$/i.test(entrada.name))return error("Usa un correo (.msg, .eml o .txt) o un PDF.");
     try{
       error("Leyendo…");
       const c=await leerCorreo(entrada),texto=c.asunto+"\n"+c.texto;
@@ -823,7 +824,9 @@ async function openSol(id){
       if(cotizando){
         const p=buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
-        const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
+        COTEJOS[id]=cotejarCotizacion(texto,r);
+        const distinto=COTEJOS[id].some(x=>x.ok===false);
+        const nota=p?(distinto?"Precio leído del correo. Ojo: hay datos distintos a lo solicitado.":"Precio leído del correo o PDF. Revísalo antes de confirmar."):c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         return avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
       }
       if(st==="Pedido enviado")return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo);

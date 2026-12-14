@@ -68,8 +68,36 @@
     } catch (e) { console.warn("No se pudo leer el PDF", e); return ""; }
   }
 
+  // Correo de Outlook (.msg). Se abre en el navegador; el archivo no se guarda.
+  const cargarCfb = () => window.XLSX?.CFB ? Promise.resolve() : new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "lib/xlsx.mini.min.js"; s.onload = ok; s.onerror = () => mal(new Error("No se pudo cargar el lector de Outlook")); document.head.appendChild(s); });
+  async function leerMsg(archivo) {
+    await cargarCfb();
+    const cfb = window.XLSX.CFB.read(new Uint8Array(await archivo.arrayBuffer()), { type: "array" });
+    const raiz = cfb.FullPaths[0];
+    const partes = new Map(cfb.FullPaths.map((r, i) => [r.slice(raiz.length), cfb.FileIndex[i].content]));
+    const campo = (base, id) => {
+      const uni = partes.get(`${base}__substg1.0_${id}001F`), ansi = partes.get(`${base}__substg1.0_${id}001E`);
+      return uni ? decodificar(new Uint8Array(uni), "utf-16le") : ansi ? decodificar(new Uint8Array(ansi), "windows-1252") : "";
+    };
+    const adjuntos = [], pdfs = [];
+    for (const ruta of partes.keys()) {
+      const base = ruta.match(/^__attach_version1\.0_#[0-9A-F]+\/(?=__substg1\.0_37010102$)/i)?.[0];
+      if (!base) continue;
+      const nombre = campo(base, "3707") || campo(base, "3704");
+      adjuntos.push(nombre);
+      if (/\.pdf$/i.test(nombre)) pdfs.push(new Uint8Array(partes.get(ruta)));
+    }
+    const cuerpo = campo("", "1000");
+    // En los reenviados, el proveedor aparece dentro del cuerpo: se conservan todos los correos que se mencionan
+    const de = [campo("", "0C1A"), ...(cuerpo.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [])].join(" ");
+    const deLosPdf = [];
+    for (const b of pdfs.slice(0, 5)) deLosPdf.push(await textoPdf(b));
+    return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), adjuntos };
+  }
+
   window.leerCorreo = async archivo => {
     if (typeof archivo === "string") return { de: "", asunto: "", texto: archivo, adjuntos: [] };
+    if (/\.msg$/i.test(archivo.name)) return leerMsg(archivo);
     if (/\.txt$/i.test(archivo.name)) return { de: "", asunto: "", texto: await archivo.text(), adjuntos: [] };
     if (/\.pdf$/i.test(archivo.name)) return { de: "", asunto: "", texto: await textoPdf(new Uint8Array(await archivo.arrayBuffer())), adjuntos: [archivo.name] };
     if (!/\.eml$/i.test(archivo.name)) return { de: "", asunto: "", texto: "", adjuntos: [archivo.name] };
@@ -95,15 +123,39 @@
       const precio = numero(m[2] || m[4]);
       if (!(precio > 0)) continue;
       const marcas = `${m[1] || ""} ${m[3] || ""} ${m[5] || ""}`;
-      const antes = texto.slice(Math.max(0, m.index - 60), m.index).split("\n").pop().toLowerCase();
+      const antes = (texto.slice(Math.max(0, m.index - 60), m.index).split("\n").filter(x => x.trim()).pop() || "").toLowerCase();
       let puntos = 1;
-      if (/total/.test(antes)) puntos += 4;
+      if (/total|precio final|neto/.test(antes)) puntos += 4;
       if (/pric|precio|cost|quot|cotiz|importe|amount/.test(antes)) puntos += 3;
       if (/ship|freight|env[ií]o|flete|tax|iva|discount|descuento/.test(antes)) puntos -= 4;
       if (/subtotal|sub total/.test(antes)) puntos -= 2;
       hallados.push({ precio, moneda: /MX|M\.N|pesos/i.test(marcas) ? "MXN" : "USD", puntos });
     }
-    return hallados.sort((a, b) => b.puntos - a.puntos);
+    return hallados.reverse().sort((a, b) => b.puntos - a.puntos);
+  };
+
+  // Compara lo cotizado con lo que se pidió. Las medidas en pulgadas se pasan a milímetros.
+  window.cotejarCotizacion = (texto, r) => {
+    const t = texto.replace(/[ \t]+/g, " ");
+    const dato = re => t.match(re)?.slice(1);
+    const aMm = v => { if (!v) return null; const n = numero(v[0]); return /"|”|in|pulg/i.test(v[1] || "") ? n * 25.4 : n; };
+    const medida = etiqueta => aMm(dato(new RegExp(etiqueta + "\\s*:?\\s*([\\d.,]+)\\s*(\"|”|mm|in|pulg)?", "i")));
+    const mm = v => `${Math.round(v * 100) / 100} mm`, filas = [];
+    const fila = (nombre, pedido, cotizado, ok) => { if (pedido !== "" && pedido != null) filas.push({ nombre, pedido, cotizado: cotizado ?? "No viene", ok: cotizado == null ? null : ok }); };
+    const num = (nombre, pedido, v, tolerancia) => fila(nombre, pedido == null || pedido === "" ? "" : mm(+pedido), v == null ? null : mm(v), Math.abs(v - +pedido) <= tolerancia);
+    num("Medida al eje", r.eje, medida("medida al eje"), 0.1);
+    num("Medida al desarrollo", r.des, medida("medida al desarrollo"), 0.1);
+    num("Separación al eje", r.sepEje, medida("(?:espacio|separaci[oó]n) al eje"), 0.05);
+    num("Separación al desarrollo", r.sep, medida("(?:espacio|separaci[oó]n) al desarrollo"), 0.05);
+    const cav = dato(/cavidades[^:\n]*:\s*(\d+)\s*[x×]\s*(\d+)/i);
+    fila("Cavidades (eje × desarrollo)", r.cavEje && `${r.cavEje} × ${r.cavDes}`, cav && `${cav[0]} × ${cav[1]}`, cav && +cav[0] === +r.cavEje && +cav[1] === +r.cavDes);
+    const dts = dato(/engrane:\s*(\d+)/i) || dato(/(\d+)\s*(?:dientes|dts|teeth)/i);
+    fila("Dientes", r.dientes, dts?.[0], dts && +dts[0] === +r.dientes);
+    const plano = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    fila("Material", r.material, r.material && plano(t).includes(plano(r.material)) ? r.material : null, true);
+    const corte = /kiss\s*cut|medio corte/i.test(t) ? "Medio" : /through\s*cut|thru\s*cut|corte completo/i.test(t) ? "Completo" : null;
+    fila("Nivel de corte", r.nivel, corte, corte === r.nivel);
+    return filas;
   };
 
   window.buscarGuia = texto => {

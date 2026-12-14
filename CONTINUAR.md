@@ -37,3 +37,9 @@ Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, in
 
 ## Al terminar las correcciones, recordar
 El usuario pidió que se le recordara: producción debe revisar registros cuya flecha no cumple las reglas (13 digital/láser; 14 Nilpeter/FA; 16 MO; Monterrey 7 y 10; 11 solo Flexo México). Detectados: Nilpeter/FA 99 con 13, Digital México 2 con 14, Flexo México 2 con 13 y 1 con 1. No cambiar esos registros.
+
+## Lectura de cotizaciones (14 dic 2026)
+- Se pueden arrastrar correos .msg de Outlook (tambien .eml, .pdf, .txt). El archivo no se guarda.
+- Al leer una cotizacion se toma el precio y se cruza contra lo solicitado. El cruce solo se muestra en pantalla.
+- Probado con un ejemplo de Cocker (CRD Flexo). Falta un ejemplo de Rotometrics y uno con descuentos.
+- Pendiente de respuesta: PDF de trazo y Excel de solicitud con el formato de ETICOM (requiere campos nuevos en la base).
