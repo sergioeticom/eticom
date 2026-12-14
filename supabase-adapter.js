@@ -55,7 +55,7 @@
   const PERFILES = { administrador: "Administrador", compras: "Compras", vendedor: "Vendedor", ingenieria: "Ingeniería", consulta: "Consulta" };
 
   // Catálogos de un solo dato (nombre) que usa la solicitud de cotización.
-  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación", causas_reposicion: "Causas de reposición" };
+  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación", causas_reposicion: "Causas de reposición", causas_rechazo: "Causas de rechazo" };
   function abrirOpciones(catalogo) {
     const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
@@ -219,7 +219,7 @@
     const log = bitacora(s.movimientos.map(m => ({ ...m })));
     return {
       _id: s.id, _version: s.version, folio: s.folio, status: s.status, motivo: s.motivo, cat: s.lista, sistema: s.sistema || "",
-      rep: s.reposicion ? { causa: s.reposicion.causa, terminada: s.reposicion.produccion_terminada, pedido: s.reposicion.numero_pedido_produccion || "", cliente: s.reposicion.cliente_produccion || "",
+      rep: s.reposicion ? { tipo: s.reposicion.tipo, causa: s.reposicion.causa, terminada: s.reposicion.produccion_terminada, pedido: s.reposicion.numero_pedido_produccion || "", cliente: s.reposicion.cliente_produccion || "",
         grabado: s.reposicion.numero_grabado_solicitado, herramienta: porId.get(s.reposicion.suaje_id) || "" } : undefined,
       eje: texto(s.eje), des: texto(s.des), forma: s.forma || "", esq: s.esquinas || "", flecha: s.flecha || "", nivel: s.nivel || "", material: s.material || "",
       cavEje: texto(s.cav_eje), cavDes: texto(s.cav_des), dientes: texto(s.dientes), sep: s.sep, sepEje: s.sep_eje,
