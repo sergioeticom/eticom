@@ -266,7 +266,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <input id="q" type="search" placeholder="Buscar en la lista…" aria-label="Buscar">
     <select id="fs" aria-label="Filtrar estatus"><option value="">Todos los estatus</option></select>
     <select id="ff" aria-label="Filtrar forma"><option value="">Todas las formas</option></select>
-    <button class="btn s xbtn" data-exp="suajes-xlsx">Excel</button><button class="btn s xbtn" data-exp="suajes-pdf">PDF</button>
+    <button class="btn s xbtn" data-exp="suajes-xlsx">Excel</button><button class="btn s xbtn" data-exp="suajes-pdf">PDF</button><button class="btn p" id="gen" hidden>+ Generar nuevo</button>
   </div>
   <div class="scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
   <div class="pager" id="pager"></div>
@@ -912,7 +912,7 @@ function elegirCotizacion(){
   if(!$("#dlgNew").open)$("#dlgNew").showModal();
 }
 async function openSolNew(base){
-  const fm0=await myName();const sc=ALLCATS.filter(c=>c.sec==="suajes");
+  const fm0=await myName();const sc=ALLCATS.filter(c=>c.sec==="suajes"&&!c.interna);
   const opciones=k=>{const l=(window.eticomOpciones?.[k]||[]).filter(x=>x.activo);return (l.length===1?"":'<option value="">Elige…</option>')+l.map(x=>`<option>${esc(x.nombre)}</option>`).join("")};
   $("#nh").textContent="Nueva solicitud de cotización";
   $("#nb").innerHTML=`<form class="form" id="sf" autocomplete="off">
@@ -1366,22 +1366,22 @@ function render(){
     ||`<tr><td colspan="${cur.headers.length+1-ini}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados con estos filtros.</td></tr>`;
   $("#pager").innerHTML=`<span>${list.length.toLocaleString("es-MX")} registros · página ${page+1} de ${pages}</span><button class="btn s" id="pv" ${page?"":"disabled"}>Anterior</button><button class="btn s" id="nx" ${page<pages-1?"":"disabled"}>Siguiente</button>`;
 }
-function setCat(id){cur=CATS.find(c=>c.id===id)||CATS[0];sortK=null;page=0;$("#q").value="";filters();render();if(location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id)}
+function setCat(id){cur=CATS.find(c=>c.id===id)||CATS[0];$("#gen").style.display=cur.interna?"":"none";$("#gen").hidden=!cur.interna;sortK=null;page=0;$("#q").value="";filters();render();if(location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id)}
 
 /* ---------- Crear nueva herramienta ---------- */
 function openNew(){
-  const g={};ALLCATS.forEach(c=>{const p=c.plant||"Planta por confirmar";(g[p]=g[p]||[]).push(c)});
+  const g={};ALLCATS.filter(c=>!c.interna).forEach(c=>{const p=c.plant||"Planta por confirmar";(g[p]=g[p]||[]).push(c)});
   $("#nh").textContent="Crear nueva herramienta";
   $("#nb").innerHTML=`<p style="margin-top:0"><b>Paso 1.</b> ¿A qué lista pertenece?</p><div class="catpick">`+Object.entries(g).map(([p,cs])=>`<h4>${esc(p)}</h4>`+cs.map(c=>`<button class="cp" data-pick="${c.id}"><b>${esc(c.label)}</b></button>`).join("")).join("")+`</div>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button>`;
   $("#dlgNew").showModal();
 }
-async function formFor(c){
+async function formFor(c,directo=false){
   const fm0=await myName();
   const f=c.headers.indexOf("Forma"),pi=prodIdx(c),pres=PREFIX[c.id]||[""];
   const opts=i=>[...new Set(tools(c).map(t=>String(t.vals[i]).trim()).filter(v=>v&&v.length<30))].sort().slice(0,40);
-  $("#nh").textContent="Nuevo suaje · "+c.label;
-  $("#nb").innerHTML=`<p style="margin-top:0"><b>Paso 2.</b> Captura los campos de <b>${esc(c.label)}</b>.</p><form class="form" id="nform" autocomplete="off">`+
+  $("#nh").textContent=(directo?"Generar nuevo · ":"Nuevo suaje · ")+c.label;
+  $("#nb").innerHTML=`<p style="margin-top:0">${directo?"Registro directo: se hace en casa, sin proveedor ni trazo. Queda como Disponible.":`<b>Paso 2.</b> Captura los campos de <b>${esc(c.label)}</b>.`}</p><form class="form" id="nform" autocomplete="off">`+
    c.headers.map((h,i)=>{
     if(i===0)return "";
     if(i===pi)return `<label>${esc(HELP[h]?h+" · "+HELP[h]:h)}<input name="h${i}" required></label>`;
@@ -1392,18 +1392,19 @@ async function formFor(c){
     const list=opts(i).length<=40&&!/^(Medida|Cliente|Vendedor)$/.test(h)?"":"";
     const ph=h==="Medida"?"ancho X largo (mm), ej. 50 X 100":"";
     const dl=/Sep|Vendedor|Cliente/.test(h)?`list="dl${i}"`:"";
-    return `<label>${esc(HELP[h]?h+" · "+HELP[h]:h)}<input name="h${i}" ${dl} placeholder="${ph}" ${h==="Medida"?"required":""}>${dl?`<datalist id="dl${i}">${opts(i).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}${list}</label>`;
+    return `<label>${esc(HELP[h]?h+" · "+HELP[h]:h)}<input name="h${i}" ${dl} placeholder="${ph}" ${h==="Medida"||directo?"required":""}>${dl?`<datalist id="dl${i}">${opts(i).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}${list}</label>`;
    }).join("")+
-   `<label>Estatus inicial<select name="status">${STATUS_MANO.map(s=>`<option>${s}</option>`).join("")}</select></label>${firmaField(fm0)}</form><p class="err" id="nerr"></p>`;
-  $("#nf").innerHTML=`<button class="btn s" id="back">← Cambiar categoría</button><button class="btn p" id="save">Guardar herramienta</button>`;
-  $("#back").onclick=openNew;
+   `${directo?"":`<label>Estatus inicial<select name="status">${STATUS_MANO.map(s=>`<option>${s}</option>`).join("")}</select></label>`}${firmaField(fm0)}</form><p class="err" id="nerr"></p>`;
+  $("#nf").innerHTML=`${directo?`<button class="btn s" data-close>Cancelar</button>`:`<button class="btn s" id="back">← Cambiar categoría</button>`}<button class="btn p" id="save">Guardar herramienta</button>`;
+  if(!directo)$("#back").onclick=openNew;
   $("#save").onclick=async()=>{
     const fm=$("#nform");if(!fm.reportValidity())return;
     const vals={};c.headers.forEach((h,i)=>{if(i)vals[h]=String(fm.elements["h"+i].value).trim()});
     const no=c.id==="hs-mo"?String(nextNo(c)).padStart(2,"0")+"-MO":String(nextNo(c));vals[c.headers[0]]=no;
     const pv=pi>=0?vals[c.headers[pi]].toUpperCase():"";if(pv&&dups(c)[pv]){$("#nerr").textContent=`El número ${pv} ya existe en ${c.label}. Usa otro.`;return}
     const firma=fm.elements.firma.value.trim();lsSet("firma",firma);
-    const doc={cat:c.id,no,created:true,vals,status:fm.elements.status.value,updatedAt:Date.now(),log:[{t:Date.now(),by:me,firma,a:"Alta de herramienta · "+fm.elements.status.value}]};
+    const estado=directo?"Disponible":fm.elements.status.value;
+    const doc={cat:c.id,no,created:true,vals,status:estado,updatedAt:Date.now(),log:[{t:Date.now(),by:me,firma,a:"Alta de herramienta · "+estado}]};
     if(!await save(key(c.id,no),doc,{firma,a:`Alta de ${refDe(c,{no,vals:c.headers.map(h=>vals[h]??"")})}`}))return;
     $("#dlgNew").close();render();toast(`Registro creado en ${c.label}`);
   };
@@ -1417,12 +1418,12 @@ async function openTool(no){
   const log=(t.o?.log||[]).slice().reverse();
   const ids=[...new Set(log.map(l=>l.by).filter(Boolean))];
   if(user&&ids.length){try{const ps=await user.profiles(ids);ids.forEach(i=>names[i]=ps[i]?.name||"")}catch(e){}}
-  $("#tbody").innerHTML=`<div class="kv">${c.headers.map((h,i)=>i===0&&sinNo(c)?"":`<div><small>${esc(HELP[h]?h+" · "+HELP[h]:h)}</small><b>${esc(t.vals[i]||"—")}</b></div>`).join("")}<div><small>Planta</small><b>${esc(c.plant||"Por confirmar")}</b></div>${esSuaje?`<div><small>Número grabado en la placa</small><b>${esc(t.o?.grabado||"—")}</b></div>`:""}</div>
+  $("#tbody").innerHTML=`<div class="kv">${c.headers.map((h,i)=>i===0&&sinNo(c)?"":`<div><small>${esc(HELP[h]?h+" · "+HELP[h]:h)}</small><b>${esc(t.vals[i]||"—")}</b></div>`).join("")}<div><small>Planta</small><b>${esc(c.plant||"Por confirmar")}</b></div>${esSuaje&&!c.interna?`<div><small>Número grabado en la placa</small><b>${esc(t.o?.grabado||"—")}</b></div>`:""}</div>
    ${enCurso?`<p class="notice" style="margin:0 0 12px">${enCurso.rep.tipo==="Rechazo"?"Rechazada":"En reposición / reafilado"}: <b>${esc(enCurso.folio)}</b> · ${esc(enCurso.status)} <button type="button" class="btn s" id="versol">Ver solicitud</button></p>`:""}
    <form class="form" id="sform">${esSuaje?"":`<label>Estatus<select name="st">${STATUS_MANO.map(s=>`<option ${s===t.status?"selected":""}>${s}</option>`).join("")}</select></label>
    <label class="w">Comentario del cambio <span class="hint">(quién lo tiene, por qué, a dónde va)</span><input name="nt" placeholder="Ej. Se envía a afilar con proveedor"></label>`}${firmaField(await myName())}</form>
    <p class="err" id="serr"></p><b style="font-size:13px">Historial</b><ul class="log">${log.length?log.map(l=>`<li>${new Date(l.t).toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"short"})} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):l.by&&names[l.by]?" · "+esc(names[l.by]):""}</li>`).join(""):"<li>Sin movimientos registrados todavía.</li>"}</ul>`;
-  $("#tfoot").innerHTML=`${puedeBorrar()?`<button class="btn s" id="del" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cerrar</button>${!esSuaje?`<button class="btn d" id="sst">Guardar estatus</button>`:enCurso?"":`<button class="btn s" id="srech" style="color:var(--err)">Rechazar herramienta</button><button class="btn p" id="srep">Solicitar reposición / reafilado</button>`}`;
+  $("#tfoot").innerHTML=`${puedeBorrar()?`<button class="btn s" id="del" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cerrar</button>${!esSuaje?`<button class="btn d" id="sst">Guardar estatus</button>`:enCurso||c.interna?"":`<button class="btn s" id="srech" style="color:var(--err)">Rechazar herramienta</button><button class="btn p" id="srep">Solicitar reposición / reafilado</button>`}`;
   if($("#versol"))$("#versol").onclick=()=>{$("#dlgTool").close();openSol(enCurso.folio)};
   if($("#srep"))$("#srep").onclick=()=>pedirReposicion(c,t);
   if($("#srech"))$("#srech").onclick=()=>pedirReposicion(c,t,true);
@@ -1514,6 +1515,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="nx"){page++;render();scrollTo({top:$("#cats").offsetTop})}
 });
 $("#newBtn").onclick=openNew;
+$("#gen").onclick=()=>{formFor(cur,true);$("#dlgNew").showModal()};
 $("#cilNew").onclick=()=>openCil(null);
 $("#topmenu").addEventListener("click",e=>{if(e.target.closest('[data-sec="compras"]'))elegirCotizacion()});
 $("#compNew").onclick=elegirCotizacion;

@@ -73,3 +73,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Eliminar herramientas (sql/23): solo administrador o ingeniería, con motivo y contraseña. Catálogos → Herramientas eliminadas muestra quién, cuándo, por qué y el historial, y permite restaurar. Falta crear usuarios con perfil Ingeniería.
 - Listas compactas: letra y espacios más chicos, sin desplazamiento lateral (revisado a 956 px de ancho).
 - Cotizaciones y compras: solo quedan los filtros por tipo. La columna Alertas marca lo que lleva 24 horas hábiles (sin sábado ni domingo) sin avanzar, hasta antes de En tránsito. La alerta es roja y solo en pantalla: se decidió no enviar correos de recordatorio.
+- Suajes Láser Digital (sql/24): se hacen en casa. Se registran con «+ Generar nuevo» en su lista; no salen en cotizaciones ni llevan reposición o rechazo.

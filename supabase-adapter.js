@@ -243,7 +243,7 @@
       const rows = l.renglones.map(r => r[2]);
       if (l.tipo === "hoja") { hojas[l.id] = { titulo: l.titulo, sub: l.subtitulo, headers: l.encabezados, rows }; continue; }
       for (const [id, version, valores] of l.renglones) fila.set(`${l.id}__${valores[0]}`, { id, version });
-      listas.push({ id: l.id, sec: l.seccion, label: l.etiqueta, title: l.titulo, plant: l.planta, sheet: l.hoja, orden: l.orden, headers: [...l.encabezados], rows });
+      listas.push({ id: l.id, sec: l.seccion, label: l.etiqueta, title: l.titulo, plant: l.planta, interna: l.fabricacion_interna, sheet: l.hoja, orden: l.orden, headers: [...l.encabezados], rows });
     }
     for (const c of x.cilindros) cilindro.set(`${c.grupo}-${c.dientes}`, { id: c.id, version: c.version });
     const cilindros = x.cilindros.filter(c => !c.eliminado).map(c => [c.grupo, c.dientes, c.piezas, c.notas || "", c.piezas_qc]);
