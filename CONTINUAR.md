@@ -51,3 +51,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - La solicitud nueva exige todos los campos menos Notas (sql/11); el trazo PDF solo si la forma no es rectángulo, círculo o cuadrado.
 - El botón «Confirmar pedido» (sql/12, et_confirmar_pedido) guarda precio y número de cotización, pone entrega esperada = hoy + 8 días, pasa a «Pedido enviado» y descarga el borrador .eml para Outlook.
 - Pendiente: leer la confirmación del proveedor (fecha de salida de planta).
+- Ficha: tres casillas de arrastre (Cotización, Confirmación, Guía). Se sustituye mientras la etapa no avance; las anteriores quedan bloqueadas; la guía también se captura a mano (sql/13).

@@ -153,6 +153,11 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
 .how{margin-top:18px;color:var(--muted);font-size:14px}.how summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:44px;display:flex;align-items:center}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}th{position:static}.bar h2{width:100%}}
+.casillas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 8px}
+.casillas .drop{display:flex;flex-direction:column;gap:4px;margin:0;padding:12px;overflow-wrap:anywhere}
+.casillas .hecha{border-style:solid;border-color:#2f8f5b;background:#edf8f1}.casillas .hecha b{color:#1f6b41}
+.casillas .cerrada{cursor:default;opacity:.65}.casillas .hecha.cerrada{opacity:1}
+.casillas .pie{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -913,12 +918,22 @@ async function openSol(id){
   $("#th3").textContent=`${r.folio} · ${r.status}`;
   const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const st=r.status,cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
-  const zona={"En cotización":"Arrastra aquí el correo o PDF con la cotización","Cotización recibida":"Arrastra aquí otra cotización","Pedido enviado":"Arrastra aquí la confirmación del proveedor","Trabajando herramental":"Arrastra aquí el correo de envío","En tránsito":"Arrastra aquí otro correo de envío"}[st];
-  const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
-  const bloque=`${zona?`<b style="font-size:13px">Correos del proveedor</b>
-    <label class="drop" id="drop">${zona}<br><small style="color:var(--muted)">o haz clic para elegir el archivo (.msg de Outlook, .eml, .pdf o .txt)</small><input type="file" id="dropf" accept=".msg,.eml,.txt,.pdf" hidden></label>
-    <details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
-   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
+  const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
+  const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
+  // Qué casilla se puede usar o sustituir en este momento
+  const abre={cot:cotizando,conf:st==="Pedido enviado"||(st==="Trabajando herramental"&&!guias.length),guia:st==="Trabajando herramental"||st==="En tránsito"};
+  const hecho={cot:cots.length?cots.map(c=>`${c.prov||"Proveedor sin elegir"} · ${c.precio?c.precio+" "+c.moneda:"sin precio"}`).join(" / "):st!=="En cotización"&&st!=="Cancelada"?"Pedido ya confirmado":"",
+    conf:["Trabajando herramental","En tránsito","Disponible"].includes(st)?(conf?fdate(conf.t):"Recibida"):"",
+    guia:guias.map(g=>`${g.carrier} ${g.num}`).join(" / ")};
+  const casilla=(k,n,titulo)=>`<label class="drop casilla${hecho[k]?" hecha":""}${abre[k]?"":" cerrada"}" data-zona="${k}"><b>${hecho[k]?"✓":n} ${titulo}</b>
+    <small>${esc(hecho[k]||(abre[k]?"Arrastra aquí el correo, PDF o texto":"Todavía no"))}</small>
+    <small class="pie">${abre[k]?(hecho[k]?"Arrastra otro para sustituir":"o haz clic para elegir"):hecho[k]?"Ya no se puede sustituir":""}</small>
+    ${abre[k]?`<input type="file" accept=".msg,.eml,.txt,.pdf" hidden>`:""}</label>`;
+  const activa=abre.guia?"guia":abre.conf?"conf":abre.cot?"cot":"";  const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
+  const bloque=`<b style="font-size:13px">Correos del proveedor</b>
+    <div class="casillas">${casilla("cot","1","Cotización")}${casilla("conf","2","Confirmación")}${casilla("guia","3","Guía")}</div>
+    ${activa?`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
+    ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
       <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label><label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>
@@ -933,13 +948,16 @@ async function openSol(id){
    <b style="font-size:13px">Guías</b>${(r.guias||[]).length?(r.guias||[]).map((g,i)=>{const u=trackUrl(g);return `<div class="guia"><b>${esc(g.carrier)}</b> <span>${esc(g.num)}</span><small style="color:var(--muted)">${esc(g.tramo||"")} · ${esc(fdate(g.t))}</small>${g.estado?`<span class="pill ps-tra">${esc(g.estado)}</span>`:""}${u?`<a href="${esc(u)}" target="_blank" rel="noopener">Rastrear ↗</a>`:""}<button class="btn s" style="min-height:32px;padding:4px 10px" data-gest="${i}">Actualizar estado</button></div>`}).join(""):`<p style="color:var(--muted);margin:6px 0">Sin guías todavía.</p>`}
    <form class="form" id="af" autocomplete="off" style="margin-top:14px">
     
-    ${st==="Trabajando herramental"||st==="En tránsito"?`<div class="sec-t">Guía de envío</div><label>Número de guía<input name="gnum"></label><label>Paquetería<select name="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select name="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Agregar guía</button></div>`:""}
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
   $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
-  if(f.gnum)f.gnum.oninput=()=>{const c=guessCarrier(f.gnum.value);if(c)f.gcar.value=c};
+  if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
+  // Una guía del mismo tramo sustituye a la anterior; otro tramo se agrega
+  const guardarGuia=(num,carrier,tramo,aviso)=>{const previa=guias.find(g=>g.tramo===tramo);
+    if(previa&&previa.num===num){$("#aerr").textContent="Esa guía ya está registrada.";return}
+    return previa?avanzar("et_sustituir_guia",{p_guia:previa.id,p_numero:num,p_paqueteria:carrier},`Guía sustituida: ${carrier} ${num}`,aviso):avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:carrier,p_tramo:tramo},`Envío recibido: guía ${carrier} ${num}`,aviso)};
   // Cada acción llama a su función en la base, con la versión que se abrió para no pisar cambios ajenos.
   const commit=async(funcion,args,a)=>{if(!fir())return false;
     try{await window.eticomSol(funcion,{p_id:r._id,p_version:r._version,...args})}catch(e){$("#aerr").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return false}
@@ -957,7 +975,7 @@ async function openSol(id){
     catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false};
   // Guarda y vuelve a abrir la solicitud para seguir en el mismo lugar
   const avanzar=async(funcion,args,a,aviso)=>{if(!await commit(funcion,args,a))return;await openSol(id);if(aviso)$("#aerr").textContent=aviso};
-  const llegoCorreo=async entrada=>{
+  const llegoCorreo=async(entrada,etapa)=>{
     const error=m=>$("#aerr").textContent=m,esArchivo=typeof entrada!=="string";
     if(esArchivo&&!/\.(msg|eml|txt|pdf)$/i.test(entrada.name))return error("Usa un correo (.msg, .eml o .txt) o un PDF.");
     try{
@@ -965,30 +983,31 @@ async function openSol(id){
       const c=await leerCorreo(entrada),texto=c.asunto+"\n"+c.texto;
       // El correo se lee pero todavía no se guarda como archivo (etapa posterior).
       const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
-      if(cotizando){
+      if(etapa==="cot"){
         const p=buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         COTEJOS[id]=cotejarCotizacion(texto,r);
         const distinto=COTEJOS[id].some(x=>x.ok===false);
         const nota=p?(distinto?"Precio leído del correo. Ojo: hay datos distintos a lo solicitado.":"Precio leído del correo o PDF. Revísalo antes de confirmar."):c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
-        return avanzar("et_guardar_cotizacion",{p_numero:num||null,p_cotizacion:null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
+        // La del mismo proveedor (o la que no tenía proveedor) se sustituye; otro proveedor se agrega
+        const previa=(prov&&cots.find(c=>c.prov===prov))||cots.find(c=>!c.prov)||(!prov&&cots.length===1?cots[0]:null);
+        return avanzar("et_guardar_cotizacion",{p_numero:num||"",p_cotizacion:previa?.id||null,p_proveedor:prov||previa?.prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
       }
-      if(st==="Pedido enviado")return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo);
-      const g=buscarGuia(texto),nueva=g&&!(r.guias||[]).some(x=>x.num===g.num);
-      if(nueva)return avanzar("et_guardar_guia",{p_guia:null,p_numero:g.num,p_paqueteria:g.carrier,p_tramo:"Origen EE. UU."},`Envío recibido: guía ${g.carrier} ${g.num}`,sinArchivo);
-      return avanzar(...estatus("En tránsito","Envío recibido"),g?sinArchivo:"No encontré el número de guía: captúralo abajo.");
+      if(etapa==="conf")return avanzar(...estatus("Trabajando herramental",st==="Pedido enviado"?"Confirmación recibida: trabajando herramental":"Confirmación sustituida"),sinArchivo);
+      const g=buscarGuia(texto);
+      if(!g)return error("No encontré el número de guía en ese correo: captúralo a mano aquí abajo.");
+      return guardarGuia(g.num,g.carrier,"Origen EE. UU.",sinArchivo);
     }catch(x){error("No se pudo leer: "+(x?.message||x))}
   };
-  const drop=$("#drop");
-  if(drop){
-    drop.ondragover=e=>{e.preventDefault();drop.classList.add("sobre")};drop.ondragleave=()=>drop.classList.remove("sobre");
-    drop.ondrop=e=>{e.preventDefault();drop.classList.remove("sobre");const a=e.dataTransfer.files[0]||e.dataTransfer.getData("text/plain");
-      if(a)llegoCorreo(a);else $("#aerr").textContent="No llegó ningún archivo. Guarda el correo en tu computadora y arrástralo desde ahí."};
-    $("#dropf").onchange=e=>{if(e.target.files[0])llegoCorreo(e.target.files[0])};
-    $("#leer").onclick=()=>{const t=$("#pegado").value.trim();if(t)llegoCorreo(t)};
-  }
-  // Lo capturado en pantalla, para no perder cambios sin confirmar
+  $("#tbody").querySelectorAll("[data-zona]").forEach(z=>{const k=z.dataset.zona,input=z.querySelector("input"),
+      cerrada=()=>$("#aerr").textContent=hecho[k]?"Esa etapa ya avanzó: ya no se puede sustituir.":"Todavía no toca esa etapa.";
+    z.ondragover=e=>{e.preventDefault();if(abre[k])z.classList.add("sobre")};z.ondragleave=()=>z.classList.remove("sobre");
+    z.ondrop=e=>{e.preventDefault();z.classList.remove("sobre");if(!abre[k])return cerrada();const a=e.dataTransfer.files[0]||e.dataTransfer.getData("text/plain");
+      if(a)llegoCorreo(a,k);else $("#aerr").textContent="No llegó ningún archivo. Guarda el correo en tu computadora y arrástralo desde ahí."};
+    if(input)input.onchange=()=>{if(input.files[0])llegoCorreo(input.files[0],k)};else z.onclick=cerrada;
+  });
+  if($("#leer"))$("#leer").onclick=()=>{const t=$("#pegado").value.trim();if(t)llegoCorreo(t,activa)};  // Lo capturado en pantalla, para no perder cambios sin confirmar
   const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio"),moneda:v("moneda"),numero:v("numero")}});
   $("#tbody").querySelectorAll("[data-elegir]").forEach(b=>b.onclick=()=>{const i=+b.dataset.elegir,l=leidas(),c=l[i],n=parseFloat(c.precio.replace(/,/g,""));
     if(!c.prov)return $("#aerr").textContent="Elige el proveedor de esa cotización.";
@@ -1001,13 +1020,13 @@ async function openSol(id){
     boton.disabled=true;
     try{
       const correo=await makeConfirmacion(r,{prov:c.prov,precio:c.precio,moneda:c.moneda,numero:c.numero,entrega:entregaEsperada()});
-      if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||null},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
+      if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||""},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
       await descargar(correo);await openSol(id);$("#aerr").textContent=avisoCorreo(correo);
     }catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo confirmar: "+(x?.message||x)}
   }
   if($("#cmail"))$("#cmail").onclick=async()=>{try{const x=await makeConfirmacion(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero:elegida.numero,entrega:r.promesa||entregaEsperada()});await descargar(x);$("#aerr").textContent=avisoCorreo(x)}catch(x){$("#aerr").textContent=x?.message||String(x)}};
-  if($("#gadd"))$("#gadd").onclick=()=>{const num=f.gnum.value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
-    avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:f.gcar.value,p_tramo:f.gtramo.value},`Guía ${f.gcar.value} ${num}`)};
+  if($("#gadd"))$("#gadd").onclick=()=>{const num=$("#gnum").value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
+    guardarGuia(num,$("#gcar").value,$("#gtramo").value)};
   if($("#sent"))$("#sent").onclick=async()=>{const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
     const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
       const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
