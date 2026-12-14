@@ -55,7 +55,7 @@
   const PERFILES = { administrador: "Administrador", compras: "Compras", vendedor: "Vendedor", ingenieria: "Ingeniería", consulta: "Consulta" };
 
   // Catálogos de un solo dato (nombre) que usa la solicitud de cotización.
-  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación" };
+  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación", causas_reposicion: "Causas de reposición" };
   function abrirOpciones(catalogo) {
     const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
@@ -213,16 +213,18 @@
   const CATALOGOS = ["proveedores", "vendedores", "materiales", "destinatarios"];
   const conocidos = Object.fromEntries(CATALOGOS.map(c => [c, new Set()]));
 
-  function solicitud(s) {
+  function solicitud(s, porId) {
     const elegida = s.cotizaciones.find(c => c.elegida);
     const texto = v => (v == null ? "" : String(v));
     const log = bitacora(s.movimientos.map(m => ({ ...m })));
     return {
-      _id: s.id, _version: s.version, folio: s.folio, status: s.status, motivo: s.motivo, cat: s.lista, sistema: s.sistema,
-      eje: texto(s.eje), des: texto(s.des), forma: s.forma, esq: s.esquinas, flecha: s.flecha, nivel: s.nivel, material: s.material,
+      _id: s.id, _version: s.version, folio: s.folio, status: s.status, motivo: s.motivo, cat: s.lista, sistema: s.sistema || "",
+      rep: s.reposicion ? { causa: s.reposicion.causa, terminada: s.reposicion.produccion_terminada, pedido: s.reposicion.numero_pedido_produccion || "", cliente: s.reposicion.cliente_produccion || "",
+        grabado: s.reposicion.numero_grabado_solicitado, herramienta: porId.get(s.reposicion.suaje_id) || "" } : undefined,
+      eje: texto(s.eje), des: texto(s.des), forma: s.forma || "", esq: s.esquinas || "", flecha: s.flecha || "", nivel: s.nivel || "", material: s.material || "",
       cavEje: texto(s.cav_eje), cavDes: texto(s.cav_des), dientes: texto(s.dientes), sep: s.sep, sepEje: s.sep_eje,
       aplicacion: s.aplicacion || "", acabado: s.acabado || "", tipoSuaje: s.tipo_suaje || "",
-      cliente: s.cliente, vendedor: s.vendedor, notas: s.notas, producto: s.producto, promesa: s.promesa || "", pedidoProv: s.numero_pedido_proveedor || "", serie: s.numero_serie_herramienta || "", grabado: s.numero_grabado_herramienta || "",
+      cliente: s.cliente || "", vendedor: s.vendedor || "", notas: s.notas || "", producto: s.producto, promesa: s.promesa || "", pedidoProv: s.numero_pedido_proveedor || "", serie: s.numero_serie_herramienta || "", grabado: s.numero_grabado_herramienta || "",
       proveedores: s.proveedores, proveedor: elegida?.proveedor || s.proveedores.join(", "),
       cots: s.cotizaciones.map(c => ({ id: c.id, prov: c.proveedor || "", precio: texto(c.precio), moneda: c.moneda, entrega: c.entrega || "", nota: c.nota, elegida: c.elegida, numero: c.numero_proveedor || "", herramienta: c.precio_herramienta, flete: c.flete, vigencia: c.vigencia || "" })),
       cot: elegida && { precio: texto(elegida.precio), moneda: elegida.moneda, entrega: elegida.entrega || "" },
@@ -239,7 +241,8 @@
     const meta = {};
     const marcar = (clave, m) => { if (m && (!meta[clave] || meta[clave].t < m.t)) meta[clave] = { t: m.t, firma: m.firma, a: m.a }; };
     const solicitudes = {};
-    for (const s of sol) { const d = solicitud(s); solicitudes[d.folio] = d; marcar("compras", d.log.at(-1)); }
+    const porId = new Map(cambios.renglones.map(r => [r.id, `${r.lista}__${r.numero}`]));
+    for (const s of sol) { const d = solicitud(s, porId); solicitudes[d.folio] = d; marcar("compras", d.log.at(-1)); }
 
     window.eticomOpciones = Object.fromEntries(Object.keys(OPCIONES).map(k => [k, cat[k] || []]));
     const catalogos = {};
@@ -258,7 +261,7 @@
     for (const r of cambios.renglones) {
       const clave = `${r.lista}__${r.numero}`, log = bitacora(r.historial), alta = /^Alta/.test(log[0]?.a);
       fila.set(clave, { id: r.id, version: r.version });
-      suajes[clave] = { cat: r.lista, no: r.numero, status: r.status, deleted: r.eliminado || undefined, log, _version: r.version,
+      suajes[clave] = { cat: r.lista, no: r.numero, status: r.status, deleted: r.eliminado || undefined, log, _version: r.version, grabado: r.grabado || "",
         ...(alta ? { created: true, vals: Object.fromEntries((encabezados[r.lista] || []).map((e, i) => [e, r.valores[i]])) } : {}) };
       marcar(r.lista, log.at(-1) && { ...log.at(-1), a: (encabezados[r.lista]?.[0] === "No." ? "" : `No. ${r.numero}: `) + log.at(-1).a });
     }
