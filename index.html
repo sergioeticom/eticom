@@ -814,7 +814,7 @@ async function openSolNew(){
   $("#nb").innerHTML=`<form class="form" id="sf" autocomplete="off">
    <div class="sec-t">Suaje solicitado</div>
    <label>Lista donde se registrará<select name="cat" required>${sc.map(c=>`<option value="${c.id}">${esc(c.label)} · ${esc(c.plant)}</option>`).join("")}</select></label>
-   <label>Sistema de impresión<select name="sistema"><option>Flexográfico</option><option>Digital</option></select></label>
+   <label>Sistema de impresión<select name="sistema" disabled title="Lo define la lista elegida"><option>Flexográfico</option><option>Digital</option></select></label>
    <label>Medida al eje (mm)<input name="eje" inputmode="decimal" required placeholder="Ej. 50"></label>
    <label>Medida al desarrollo (mm)<input name="des" inputmode="decimal" required placeholder="Ej. 100"></label>
    <label>Forma<select name="forma" required><option value="">Elige…</option>${FORMAS.map(o=>`<option>${o}</option>`).join("")}</select></label>
