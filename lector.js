@@ -143,23 +143,32 @@
     const mm = v => `${Math.round(v * 100) / 100} mm`, filas = [];
     const fila = (nombre, pedido, cotizado, ok) => { if (pedido !== "" && pedido != null) filas.push({ nombre, pedido, cotizado: cotizado ?? "No viene", ok: cotizado == null ? null : ok }); };
     const num = (nombre, pedido, v, tolerancia) => fila(nombre, pedido == null || pedido === "" ? "" : mm(+pedido), v == null ? null : mm(v), Math.abs(v - +pedido) <= tolerancia);
-    num("Medida al eje", r.eje, medida("medida al eje"), 0.1);
-    num("Medida al desarrollo", r.des, medida("medida al desarrollo"), 0.1);
+    let eje = medida("medida al eje"), des = medida("medida al desarrollo");
+    if (eje == null && des == null) { // Rotometrics escribe la medida como "181.2 X 184.6"
+      const pares = [...t.matchAll(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/gi)].map(m => [+m[1], +m[2]]);
+      const par = pares.find(p => Math.abs(p[0] - +r.eje) <= 0.1 && Math.abs(p[1] - +r.des) <= 0.1) || pares.find(p => /\./.test(p.join(" ")));
+      if (par) [eje, des] = par;
+    }
+    num("Medida al eje", r.eje, eje, 0.1);
+    num("Medida al desarrollo", r.des, des, 0.1);
     num("Separación al eje", r.sepEje, medida("(?:espacio|separaci[oó]n) al eje"), 0.05);
     num("Separación al desarrollo", r.sep, medida("(?:espacio|separaci[oó]n) al desarrollo"), 0.05);
     const cav = dato(/cavidades[^:\n]*:\s*(\d+)\s*[x×]\s*(\d+)/i);
     fila("Cavidades (eje × desarrollo)", r.cavEje && `${r.cavEje} × ${r.cavDes}`, cav && `${cav[0]} × ${cav[1]}`, cav && +cav[0] === +r.cavEje && +cav[1] === +r.cavDes);
-    const dts = dato(/engrane:\s*(\d+)/i) || dato(/(\d+)\s*(?:dientes|dts|teeth)/i);
+    const dts = dato(/Dientes\s+Desarrollo[\s\S]{0,80}?\s(\d{2,3})\s+\d{3}\.\d{3}/i) || dato(/engrane:\s*(\d+)/i) || dato(/(\d+)\s*(?:dientes|dts|teeth)/i);
     fila("Dientes", r.dientes, dts?.[0], dts && +dts[0] === +r.dientes);
     const plano = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
     fila("Material", r.material, r.material && plano(t).includes(plano(r.material)) ? r.material : null, true);
-    const corte = /kiss\s*cut|medio corte/i.test(t) ? "Medio" : /through\s*cut|thru\s*cut|corte completo/i.test(t) ? "Completo" : null;
+    const corte = /kiss\s*cut|medio corte|to liner/i.test(t) ? "Medio" : /through\s*cut|thru\s*cut|corte completo/i.test(t) ? "Completo" : null;
     fila("Nivel de corte", r.nivel, corte, corte === r.nivel);
     return filas;
   };
 
   // Fecha en que el proveedor dice que sale de su fábrica ("el suaje sale de planta para el día 11 de diciembre")
   window.buscarFechaSalida = (texto, hoy = new Date()) => {
+    // Rotometrics: "Fecha prevista de despacho ... 21-Oct-26" y "Despachado: 21-OCT-26"
+    const corta = texto.match(/(?:Fecha prevista de despacho[\s\S]{0,220}?|Despachado:\s*)\b(\d{1,2}-[A-Za-z]{3}-\d{2})\b/i);
+    if (corta) return fechaCorta(corta[1]);
     const es = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
     const en = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
     const clave = "(?:\\bsale\\b|saldr[aá]|\\bsalida\\b|embarc\\w*|\\bship\\w*)[^.\\n]{0,60}?";
@@ -171,6 +180,31 @@
     if (!anio) { anio = hoy.getFullYear(); if (new Date(anio, mes, dia) < new Date(hoy.getTime() - 182 * 864e5)) anio++; }
     const f = new Date(anio, mes, dia);
     return f.getMonth() === mes ? `${anio}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}` : "";
+  };
+
+  // "19-Nov-26" → "2026-11-19"
+  const fechaCorta = s => {
+    const [d, m, a] = String(s || "").split("-");
+    const mes = { jan: 1, ene: 1, feb: 2, mar: 3, apr: 4, abr: 4, may: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, oct: 10, nov: 11, dec: 12, dic: 12 }[(m || "").toLowerCase()];
+    return mes ? `20${a}-${String(mes).padStart(2, "0")}-${d.padStart(2, "0")}` : "";
+  };
+
+  // Datos con el formato formal de Rotometrics; lo que un proveedor no escriba queda vacío
+  window.buscarDatosProveedor = (texto, archivos = "") => {
+    const t = texto.replace(/\s+/g, " ");
+    const uno = re => t.match(re)?.[1] || "";
+    const sumas = t.match(/Flete (?:Impuesto|Tax) Total (?:del )?Pedido \$? ?(\d[\d.,]*) ?\$? ?(\d[\d.,]*) ?\$? ?(\d[\d.,]*)/i);
+    const herramienta = uno(/Subtotal(?: Pedido)? \$? ?(\d[\d.,]*\d)/i);
+    return {
+      numero: (archivos + " " + t).match(/\bQ-\d{5,}\b/i)?.[0].toUpperCase() || "",
+      herramienta: herramienta ? numero(herramienta) : null,
+      flete: sumas ? numero(sumas[1]) : null,
+      total: sumas ? numero(sumas[3]) : null,
+      moneda: /\bMXN\b/.test(t) ? "MXN" : "USD",
+      vigencia: fechaCorta(uno(/(?:Expira|V[aá]lid[ao] hasta) (\d{1,2}-[A-Za-z]{3}-\d{2})/i)),
+      pedido: uno(/Pedido Rotometrics:? ?(\d{5,})/i) || uno(/Confirmaci[oó]n de Pedido (\d{6,})/i),
+      serie: uno(/\b(MOD\d{2}-\d{2}-\d{3,})\b/i)
+    };
   };
 
   window.buscarGuia = texto => {

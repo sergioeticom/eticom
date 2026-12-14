@@ -957,7 +957,7 @@ async function openSolNew(base){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],["Entrega esperada",fdia(prometido(r))],["Salida de fábrica (proveedor)",r.salida?fdia(r.salida):"—"],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),["Entrega esperada",fdia(prometido(r))],["Salida de fábrica (proveedor)",r.salida?fdia(r.salida):"—"],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
   const st=r.status,cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
@@ -971,6 +971,7 @@ async function openSol(id){
     <small class="pie">${abre[k]?(hecho[k]?"Arrastra otro para sustituir":"o haz clic para elegir"):hecho[k]?"Ya no se puede sustituir":""}</small>
     ${abre[k]?`<input type="file" accept=".msg,.eml,.txt,.pdf" hidden>`:""}</label>`;
   const campoSalida=["Pedido enviado","Trabajando herramental","En tránsito"].includes(st);
+  const desglose=c=>[c.herramienta!=null?"Herramienta "+c.herramienta:"",c.flete!=null?"Flete "+c.flete:"",c.vigencia?(c.vigencia<new Date().toLocaleDateString("en-CA")?"VENCIDA el ":"Vigente hasta ")+fdia(c.vigencia):""].filter(Boolean).join(" · ");
   const activa=abre.guia?"guia":abre.conf?"conf":abre.cot?"cot":"";  const opcProv=sel=>{const l=[...new Set([...(r.proveedores||[]),sel].filter(Boolean))];return `<option value="">Elige…</option>`+l.map(x=>`<option ${x===sel?"selected":""}>${esc(x)}</option>`).join("")};
   const bloque=`<b style="font-size:13px">Correos del proveedor</b>
     <div class="casillas">${casilla("cot","1","Cotización")}${casilla("conf","2","Confirmación")}${casilla("guia","3","Guía")}</div>
@@ -978,9 +979,9 @@ async function openSol(id){
     ${campoSalida?`<div class="form" style="margin-bottom:10px"><label>Salida de fábrica según el proveedor<input type="date" id="fsalida" value="${esc(r.salida)}"></label></div>`:""}
     ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
-      <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
+      <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio total<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
       <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label><label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>
-      <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
+      <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
@@ -1039,21 +1040,28 @@ async function openSol(id){
       // El correo se lee pero todavía no se guarda como archivo (etapa posterior).
       const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
       if(etapa==="cot"){
-        const p=buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
-        const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
+        const det=buscarDatosProveedor(texto,c.adjuntos.concat(entrada.name||"").join(" "));
+        const p=det.total?{precio:String(det.total),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
+        const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         COTEJOS[id]=cotejarCotizacion(texto,r);
         const distinto=COTEJOS[id].some(x=>x.ok===false);
         const nota=p?(distinto?"Precio leído del correo. Ojo: hay datos distintos a lo solicitado.":"Precio leído del correo o PDF. Revísalo antes de confirmar."):c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
         const previa=cots[0];
-        return avanzar("et_guardar_cotizacion",{p_numero:num||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
+        if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||num||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida"))return;
+        await window.eticomSol("et_guardar_detalle_cotizacion",{p_folio:r.folio,p_precio_herramienta:det.herramienta,p_flete:det.flete,p_vigencia:det.vigencia||null});
+        await openSol(id);$("#aerr").textContent=sinArchivo;return;
       }
-      if(etapa==="conf"){const salida=buscarFechaSalida(texto);
+      if(etapa==="conf"){const salida=buscarFechaSalida(texto),det=buscarDatosProveedor(texto,c.adjuntos.join(" "));
+        if(det.pedido||det.serie)await window.eticomSol("et_guardar_datos_pedido",{p_folio:r.folio,p_numero_pedido:det.pedido||null,p_numero_serie:det.serie||null});
         if(salida)await window.eticomSol("et_guardar_salida_proveedor",{p_folio:r.folio,p_fecha:salida});
         return avanzar(...estatus("Trabajando herramental",st==="Pedido enviado"?"Confirmación recibida: trabajando herramental":"Confirmación sustituida"),salida?"Fecha de salida de fábrica leída del correo: "+fdia(salida)+". "+sinArchivo:"No encontré la fecha de salida: si la dieron, escríbela arriba. "+sinArchivo)}
       const g=buscarGuia(texto);
       if(!g)return error("No encontré el número de guía en ese correo: captúralo a mano aquí abajo.");
+      // El aviso de despacho trae la fecha real de salida
+      const despacho=buscarFechaSalida(texto);
+      if(despacho)await window.eticomSol("et_guardar_salida_proveedor",{p_folio:r.folio,p_fecha:despacho});
       return guardarGuia(g.num,g.carrier,"Origen EE. UU.",sinArchivo);
     }catch(x){error("No se pudo leer: "+(x?.message||x))}
   };

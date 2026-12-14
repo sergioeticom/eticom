@@ -59,3 +59,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Regla: los trazos que sube el usuario son intocables (mismo archivo y mismo nombre). Solo se generan o modifican los trazos que crea el sistema.
 - Fecha de salida de fábrica del proveedor (sql/15): se lee de la confirmación o se escribe en la ficha. Las guías llegan por WhatsApp y se capturan a mano (no se leen mensajes).
 - Pendiente: Sergio enviará el proceso de Rotometrics; ambos proveedores usan las mismas tres etapas. Una guía puede cubrir varias cotizaciones.
+- Rotometrics (sql/16): el precio es el TOTAL; herramienta, flete y vigencia aparte; de la confirmación se leen pedido, serie y fecha de despacho; el aviso de despacho trae la guía. CRD y Rotometrics usan las mismas tres etapas.
