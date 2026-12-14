@@ -55,3 +55,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Una sola cotización por solicitud; número de cotización obligatorio; la confirmación adjunta el trazo (se guarda en et_trazos, sql/14).
 - Pruebas: localStorage «correoPruebas» en el navegador dirige todos los borradores solo a ese correo. Los correos de proveedor los captura Sergio en Catálogos.
 - En la ficha ya no se adjuntan trazos (solo al capturar). Cancelar solicitud no pide motivo y descarga el aviso de cancelación por proveedor.
+- La solicitud cancelada tiene «Copiar a una solicitud nueva»; conserva el trazo si no cambian medida ni forma.

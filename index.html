@@ -843,7 +843,7 @@ function elegirCotizacion(){
     if(!i){$("#dlgNew").close();openSolNew()}else $("#cotmsg").textContent=`La solicitud de ${COTIZABLES[i].toLowerCase()} todavía está por definir.`});
   if(!$("#dlgNew").open)$("#dlgNew").showModal();
 }
-async function openSolNew(){
+async function openSolNew(base){
   const fm0=await myName();const sc=ALLCATS.filter(c=>c.sec==="suajes");
   const opciones=k=>{const l=(window.eticomOpciones?.[k]||[]).filter(x=>x.activo);return (l.length===1?"":'<option value="">Elige…</option>')+l.map(x=>`<option>${esc(x.nombre)}</option>`).join("")};
   $("#nh").textContent="Nueva solicitud de cotización";
@@ -904,9 +904,13 @@ async function openSolNew(){
   f.addEventListener("input",e=>{if(e.target.name==="flecha"&&!digital()){const l=listaSug();if(l)f.cat.value=l.id}
     upd();if(e.target.name==="eje"||e.target.name==="des"||e.target.name==="flecha")sug();pintarRollo()});modo();
   // Si la forma no se puede dibujar, el trazo en PDF es obligatorio
-  const pedirTrazo=()=>{const dibuja=TRAZABLES.includes(f.forma.value);$("#ldis").hidden=dibuja;$("#ldis").style.display=dibuja?"none":"";f.diseno.required=!dibuja&&!!f.forma.value;if(dibuja){f.diseno.value="";$("#disok").textContent=""}};
+  let previo=null;
+  const vigente=()=>previo&&num(f.eje.value)===num(base.eje)&&num(f.des.value)===num(base.des)&&f.forma.value===base.forma;
+  const pedirTrazo=()=>{const dibuja=TRAZABLES.includes(f.forma.value);$("#ldis").hidden=dibuja;$("#ldis").style.display=dibuja?"none":"";f.diseno.required=!dibuja&&!!f.forma.value&&!vigente();if(dibuja){f.diseno.value="";$("#disok").textContent=""}
+    else if(previo&&!f.diseno.files[0])$("#disok").textContent=vigente()?"✓ Se usa el trazo copiado: "+previo.name:"Cambió la medida o la forma: adjunta el trazo nuevo."};
+  f.eje.addEventListener("input",pedirTrazo);f.des.addEventListener("input",pedirTrazo);
   f.forma.addEventListener("change",pedirTrazo);pedirTrazo();
-  f.diseno.addEventListener("change",()=>{const a=f.diseno.files[0],mal=a&&!/\.pdf$/i.test(a.name);if(mal)f.diseno.value="";$("#serr2").textContent=mal?"El trazo debe ser un PDF.":"";$("#disok").textContent=f.diseno.files[0]?"✓ Adjunto: "+f.diseno.files[0].name:""});
+  f.diseno.addEventListener("change",()=>{const a=f.diseno.files[0],mal=a&&!/\.pdf$/i.test(a.name);if(mal)f.diseno.value="";$("#serr2").textContent=mal?"El trazo debe ser un PDF.":"";$("#disok").textContent=f.diseno.files[0]?"✓ Adjunto: "+f.diseno.files[0].name:"";if(!f.diseno.files[0])pedirTrazo()});
   function pintarRollo(){const eje=num(f.eje.value),des=num(f.des.value),c=$("#esq-rollo");
     c.innerHTML="";if(eje>0&&des>0){const k=esquema(eje,des);k.style.cssText="width:100%;height:auto;border:1px solid var(--line);border-radius:8px";c.appendChild(k)}else c.innerHTML='<p class="hint" style="margin:4px 0;color:var(--muted)">Captura las medidas para ver el esquema.</p>'}
   pintarRollo();
@@ -920,7 +924,7 @@ async function openSolNew(){
       $("#serr2").textContent="Falta capturar: "+nombre+(falta.name==="sep"?" (se calcula con la medida, las cavidades y los dientes).":".");return}
     if(!f.reportValidity())return;
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
-    const trazo=f.diseno.files[0];
+    const trazo=f.diseno.files[0]||(vigente()?previo:null);
     if(!TRAZABLES.includes(f.forma.value)&&!trazo){$("#serr2").textContent="Adjunta el trazo de suaje en PDF: la forma "+f.forma.value+" lo necesita.";return}
     const firma=f.firma.value.trim();lsSet("firma",firma);
     const boton=$("#ssave");boton.disabled=true;
@@ -934,6 +938,16 @@ async function openSolNew(){
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
     if(trazo){DISENOS[folio]=trazo;try{await guardarTrazo(folio,trazo)}catch(x){toast("La solicitud se registró, pero el trazo no se guardó: cancélala y captúrala de nuevo.")}}
     $("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada`)};
+  // Copia de una solicitud cancelada: se llenan sus datos para cambiar solo lo necesario
+  if(base){
+    f.cat.value=base.cat;f.cat.onchange();
+    for(const n of ["eje","des","forma","esq","flecha","nivel","material","acabado","aplicacion","tipoSuaje","cavEje","cavDes","dientes","sep","sepEje","cliente","vendedor","notas"])
+      if(base[n]!=null&&base[n]!=="")f[n].value=base[n];
+    f.querySelectorAll('[name="prov"]').forEach(i=>i.checked=(base.proveedores||[]).includes(i.value));
+    $("#nh").textContent="Nueva solicitud (copia de "+base.folio+")";
+    pedirTrazo();sug();pintarRollo();
+    if(!TRAZABLES.includes(base.forma))leerTrazo(base.folio).then(a=>{previo=a||null;pedirTrazo()}).catch(()=>{});
+  }
   $("#dlgNew").showModal();
 }
 async function openSol(id){
@@ -974,7 +988,7 @@ async function openSol(id){
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
+  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
@@ -998,6 +1012,7 @@ async function openSol(id){
       if(!await commit("et_cambiar_estatus",{p_status:"Cancelada",p_accion:"Cancelada",p_nota:f.cm.value.trim()||"Sin motivo específico"},"Cancelada")){boton.disabled=false;return}
       await bajarCancelacion(correos);await openSol(id);if(correos.length)$("#aerr").textContent=avisoCancelacion}
     catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo cancelar: "+(x?.message||x)}};
+  if($("#copiar"))$("#copiar").onclick=()=>{$("#dlgTool").close();openSolNew(r)};
   if($("#ccan"))$("#ccan").onclick=async()=>{try{await bajarCancelacion(await makeCancelacion(r));$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
