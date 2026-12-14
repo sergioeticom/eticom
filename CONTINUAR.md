@@ -18,6 +18,7 @@ Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, in
 ## Estructura nueva (rama `estructura-bd-etapa-1`, sin publicar)
 - Base: tablas y funciones `et_` (`sql/02` a `sql/06`), con usuarios propios (perfiles administrador, compras, vendedor, ingenieria, consulta). Las tablas anteriores siguen intactas y `main` las usa.
 - La página de esta rama ya lee y guarda en `et_`.
+- Suajes en `et_suajes` y placas en `et_placas`, una columna por dato (`sql/07`). `et_renglones` solo se usa para los inventarios (hojas).
 - Falta: probarla con el usuario; Edge Functions (adjuntos, correos guardados y envío) al final.
 - Antes de publicar: volver a copiar lo capturado en las tablas anteriores (solicitudes, catálogos y cambios de listas), limpiar los registros de prueba en `et_` con autorización del usuario y ajustar el folio.
 
