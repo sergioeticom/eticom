@@ -605,7 +605,7 @@ async function makeCorreos(r,diseno){
   const b64=async b=>(await aBase64(b)).replace(/.{76}/g,"$&\r\n");
   const texto=s=>b64(new Blob([s])),palabra=async s=>`=?UTF-8?B?${await aBase64(new Blob([s]))}?=`;
   const medida=`${+r.eje}x${+r.des}`;
-  const adjuntos=[[`Solicitud_${r.folio}_${medida}.pdf`,await makeSolicitudPdf(r)],[`Diseno_${r.folio}_${medida}.pdf`,trazable?await makeTrazo(t):diseno]];
+  const adjuntos=[[`Solicitud_${r.folio}_${medida}.pdf`,await makeSolicitudPdf(r)],[trazable?`Diseno_${r.folio}_${medida}.pdf`:diseno.name,trazable?await makeTrazo(t):diseno]];
   const tabla=[["Número de solicitud ETICOM",r.folio],["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Sistema",r.sistema]];
   const td="border:1px solid #d0d3dc;padding:4px 12px";
   const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de cotizar la siguiente herramienta. Adjunto solicitud y diseño.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a sus comentarios. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
@@ -623,7 +623,11 @@ async function borradorEml(r,prov,asunto,html,adjuntos,prefijo){
   const partes=[`X-Unsent: 1`,`To: ${correos[0]||""}`,...(correos.length>1?[`Cc: ${correos.slice(1).join(", ")}`]:[]),
     `Subject: =?UTF-8?B?${await aBase64(new Blob([asunto]))}?=`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
     `--${limite}`,`Content-Type: text/html; charset=utf-8`,`Content-Transfer-Encoding: base64`,``,await b64(new Blob([html]))];
-  for(const [nombre,blob] of adjuntos)partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
+  for(const [original,blob] of adjuntos){
+    // El archivo que sube el usuario va intacto y con su mismo nombre
+    const nombre=/^[ -~]+$/.test(original)?original:`=?UTF-8?B?${await aBase64(new Blob([original]))}?=`;
+    partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
+  }
   partes.push(`--${limite}--`,``);
   return {prov,sinCorreo:!correos.length,nombre:`${prefijo}_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})};
 }
@@ -644,7 +648,7 @@ async function makeConfirmacion(r,p){
   const tabla=[["Número de solicitud ETICOM",r.folio],["Número de cotización",p.numero],["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Precio cotizado",`${p.precio} ${p.moneda}`],["Entrega esperada",fecha]];
   const td="border:1px solid #d0d3dc;padding:4px 12px";
   const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}. Adjunto el trazo de suaje.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
-  return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,[[`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`,trazo]],"Pedido");
+  return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,[[TRAZABLES.includes(r.forma)?`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`:trazo.name,trazo]],"Pedido");
 }
 // Aviso de cancelación: a los mismos destinatarios que recibieron la solicitud (o el pedido), con todo lo que se cancela
 async function makeCancelacion(r){

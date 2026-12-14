@@ -56,3 +56,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Pruebas: localStorage «correoPruebas» en el navegador dirige todos los borradores solo a ese correo. Los correos de proveedor los captura Sergio en Catálogos.
 - En la ficha ya no se adjuntan trazos (solo al capturar). Cancelar solicitud no pide motivo y descarga el aviso de cancelación por proveedor.
 - La solicitud cancelada tiene «Copiar a una solicitud nueva»; conserva el trazo si no cambian medida ni forma.
+- Regla: los trazos que sube el usuario son intocables (mismo archivo y mismo nombre). Solo se generan o modifican los trazos que crea el sistema.
