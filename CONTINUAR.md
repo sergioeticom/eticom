@@ -45,3 +45,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Hecho (sql/10): catalogos de tipo de suaje, acabado y tipo de aplicacion; esquema del rollo; PDF de trazo y Excel para proveedor. Sin codigo de cliente, consecutivo, producto, disenador ni correccion; sin forma de envio.
 - CRD Flexo es el distribuidor de Kocher + Beck: sus correos estan en ese proveedor.
 - Falta: dar de alta los materiales, envio de correos (ultima etapa).
+- Correo de cotizacion: boton 'Preparar correo' descarga un borrador de Outlook (.eml, sin enviar), uno por proveedor, con saludo segun la hora, tabla de datos y dos PDF (solicitud y diseno). Ya no va Excel. Si la forma no es rectangulo, circulo o cuadrado, el PDF de diseno es obligatorio y no se guarda. 'Numero de solicitud ETICOM' (la palabra 'referencia' se reserva para otro concepto).

@@ -451,19 +451,6 @@ async function makePedido(r,p){
   y+=6;doc.text(doc.splitTextToSize("Favor de proceder con la fabricación de este herramental y confirmarnos de recibido.",W-30),15,y);
   return doc.output("blob");
 }
-// Envía la solicitud por correo y regresa el resumen de lo que pasó
-async function enviarCorreo(r){
-  try{
-    let trazo=null;const t=datosTrazo(r,()=>{});
-    if(t)trazo=await aBase64(await makeTrazo(t));
-    const x=await window.eticomCorreo({folio:r.folio,trazo});
-    if(!x.configurado)return "Correo sin enviar: falta que Sistemas conecte Microsoft 365";
-    const partes=[x.enviados.length?"Correo enviado a: "+x.enviados.join(", "):"No se envió ningún correo"];
-    if(x.sinCorreo.length)partes.push("sin correo capturado: "+x.sinCorreo.join(", "));
-    if(x.errores.length)partes.push("falló: "+x.errores.join(", "));
-    return partes.join(" · ");
-  }catch(e){return "No se pudo enviar el correo: "+(e?.message||e)}
-}
 // Ventana con el trazo a la vista; se guarda solo si se pide
 function verTrazo(data,fname,titulo="Trazo de suaje"){
   const url=URL.createObjectURL(new Blob([data],{type:"application/pdf"})),d=document.createElement("dialog");
@@ -569,60 +556,59 @@ async function makeTrazo(t){
   doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(...ROJO);doc.text(`FORMACIÓN ${Math.round(e*100)}%`,228,206,{align:"center"});
   return doc.output("blob");
 }
-// Excel "Solicitud de cotización" para el proveedor, con el mismo acomodo que el que se usa hoy.
-async function makeSolicitudXlsx(r){
+// PDF "Solicitud de cotización" para el proveedor (antes se llenaba en Excel).
+async function makeSolicitudPdf(r){
+  await loadJs("lib/jspdf.umd.min.js");await loadJs("lib/jspdf.plugin.autotable.min.js");
   const num=v=>parseFloat(String(v??"").replace(",",".")),f=v=>String(Math.round(num(v)*1000)/1000);
-  const b64=u=>Uint8Array.from(atob(u.split(",")[1]),c=>c.charCodeAt(0));
-  const logo=await logoPdf(),img=new Image();img.src=logo;await img.decode();
-  const x=v=>String(v??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-  const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  const NS=`xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${REL}"`;
-  const rels=l=>XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+l.map(([t,d],i)=>`<Relationship Id="rId${i+1}" Type="${REL}/${t}" Target="${d}"/>`).join("")+'</Relationships>';
-  // Estilos: 1 título, 2 etiqueta, 3 encabezado amarillo, 4 valor, 5 valor resaltado, 6 medida azul, 7 etiqueta azul
-  const xf=(font,fill,borde,h)=>`<xf fontId="${font}" fillId="${fill}" borderId="${borde}" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center" wrapText="1"/></xf>`;
-  const xfs=['<xf/>',xf(1,0,0,"left").replace(' wrapText="1"',""),xf(2,0,1,"center"),xf(3,2,1,"center"),xf(2,0,1,"center"),xf(3,2,1,"center"),xf(2,3,1,"center"),xf(2,3,1,"left")];
-  const fuente=(t,c,i)=>`<font><b/>${i?"<i/>":""}<sz val="${t}"/><color rgb="FF${c}"/><name val="Calibri"/><family val="2"/></font>`;
-  const solido=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
-  const estilos=XML+`<styleSheet ${NS}><fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>${fuente(14,"1A1D26",1)}${fuente(11,"1A1D26")}${fuente(12,"E00000")}</fonts>
-<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solido("FFFF00")}${solido("8DB4E2")}</fills>
-<borders count="2"><border/><border>${["left","right","top","bottom"].map(l=>`<${l} style="thin"><color rgb="FF000000"/></${l}>`).join("")}</border></borders>
-<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const filas={},celda=(ref,v,s)=>{const n=+ref.replace(/[A-Z]/g,"");(filas[n]??={c:[],h:0}).c.push(typeof v==="number"?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`)};
-  const alto=(n,h)=>{(filas[n]??={c:[],h:0}).h=h};
-  celda("C2","SOLICITUD DE COTIZACIÓN PARA SUAJE"+(r.sistema==="Digital"?" OMEGA":""),1);alto(1,30);alto(2,30);alto(3,20);
-  celda("A5","SUAJE",2);
-  celda("B7","AC",3);celda("D7","AR",3);celda("E7","FORMA",3);
-  celda("A8","MEDIDA:\n(CUSTOMER SPECIAL MARK)\n(TEXT ON DIE)",7);celda("B8",num(r.eje),6);celda("C8","x",6);celda("D8",num(r.des),6);celda("E8",r.forma,4);alto(8,48);
-  const renglon=(n,etiqueta,valor,fuerte)=>{celda("A"+n,etiqueta,2);celda("B"+n,valor??"",fuerte?5:4);alto(n,etiqueta.split("\n").length*16+4)};
-  renglon(9,"EJE:\n(ACROSS)",num(r.cavEje));
-  renglon(10,"SEP AL EJE:\n(SI EXISTE)",f(r.sepEje)+" MM",1);
-  renglon(11,"DESARROLLO:\n(AROUND)",num(r.cavDes));
-  renglon(12,"SEP. AL DESARROLLO",f(r.sep)+" MM",1);
-  renglon(13,"DISTORSIÓN\nDIENTES",`${f(num(r.dientes)*0.125)}" // ${r.dientes} DTS`,1);
-  renglon(14,"CORTAR:\nCUT:",r.material);
-  renglon(15,"ESQUINAS:\n(SOLO SI ES RECTÁNGULO)\nCORNER RADIUS",r.forma==="RECTANGULAR"?r.esq:"N/A",1);
-  renglon(16,"PULGADAS:\nINCHES:",num(r.flecha),1);
-  renglon(17,"TIPO:\nTYPE",r.tipoSuaje);
-  renglon(18,"ACABADO",r.acabado,1);
-  renglon(19,"TIPO DE CORTE:\nTYPE OF CUT:",r.nivel==="Medio"?"MEDIO CORTE":"CORTE COMPLETO",1);
-  renglon(20,"TIPO DE APLICACIÓN:",r.aplicacion,1);
-  const anchos=[29,22,5,12,16];
-  const hoja=XML+`<worksheet ${NS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>
-<cols>${anchos.map((a,i)=>`<col min="${i+1}" max="${i+1}" width="${a}" customWidth="1"/>`).join("")}<col min="6" max="12" width="11" customWidth="1"/></cols>
-<sheetData>${Object.keys(filas).map(Number).sort((a,b)=>a-b).map(n=>`<row r="${n}"${filas[n].h?` ht="${filas[n].h}" customHeight="1"`:""}>${filas[n].c.join("")}</row>`).join("")}</sheetData>
-<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
-<pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="1"/><drawing r:id="rId1"/></worksheet>`;
-  const E=9525,foto=(id,col,dx,fila,dy,an,al)=>`<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${dx*E}</xdr:colOff><xdr:row>${fila}</xdr:row><xdr:rowOff>${dy*E}</xdr:rowOff></xdr:from><xdr:ext cx="${an*E}" cy="${al*E}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id}" name="Imagen ${id}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${an*E}" cy="${al*E}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
-  const dibujo=XML+`<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${REL}">${foto(1,0,4,0,4,200,Math.round(200*img.naturalHeight/img.naturalWidth))}${foto(2,5,20,7,0,480,300)}</xdr:wsDr>`;
-  const tipo=(p,t)=>`<Override PartName="/${p}" ContentType="application/vnd.openxmlformats-officedocument.${t}+xml"/>`;
-  const tipos=XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>'
-    +tipo("xl/workbook.xml","spreadsheetml.sheet.main")+tipo("xl/worksheets/sheet1.xml","spreadsheetml.worksheet")+tipo("xl/styles.xml","spreadsheetml.styles")+tipo("xl/drawings/drawing1.xml","drawing")+'</Types>';
-  return zipSimple([["[Content_Types].xml",tipos],["_rels/.rels",rels([["officeDocument","xl/workbook.xml"]])],
-    ["xl/workbook.xml",XML+`<workbook ${NS}><sheets><sheet name="Solicitud" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ["xl/_rels/workbook.xml.rels",rels([["worksheet","worksheets/sheet1.xml"],["styles","styles.xml"]])],["xl/styles.xml",estilos],["xl/worksheets/sheet1.xml",hoja],
-    ["xl/worksheets/_rels/sheet1.xml.rels",rels([["drawing","../drawings/drawing1.xml"]])],["xl/drawings/drawing1.xml",dibujo],
-    ["xl/drawings/_rels/drawing1.xml.rels",rels([["image","../media/logo.jpg"],["image","../media/rollo.png"]])],
-    ["xl/media/logo.jpg",b64(logo)],["xl/media/rollo.png",b64(esquema(num(r.eje),num(r.des)).toDataURL("image/png"))]]);
+  const logo=await logoPdf(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"letter",compress:true}),W=doc.internal.pageSize.getWidth(),M=14;
+  const lp=doc.getImageProperties(logo);doc.addImage(logo,"JPEG",M,8,62,62*lp.height/lp.width,"logo","FAST");
+  doc.setTextColor(26,29,38);doc.setFont("helvetica","bold");doc.setFontSize(13);
+  doc.text("SOLICITUD DE COTIZACIÓN",W-M,12,{align:"right"});doc.text("PARA SUAJE"+(r.sistema==="Digital"?" OMEGA":""),W-M,18,{align:"right"});
+  doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(68,72,81);
+  doc.text("Número de solicitud ETICOM: "+r.folio,W-M,24,{align:"right"});
+  doc.text("Fecha: "+new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}),W-M,28.5,{align:"right"});
+  doc.setFillColor(224,90,43);doc.rect(M,32,W-2*M,1.2,"F");
+  const filas=[["Medida (eje x desarrollo)",`${f(r.eje)} x ${f(r.des)} mm`],["Forma",r.forma],["Eje / Across",r.cavEje],["Separación al eje",f(r.sepEje)+" mm"],
+    ["Desarrollo / Around",r.cavDes],["Separación al desarrollo",f(r.sep)+" mm"],["Distorsión / Dientes",`${f(num(r.dientes)*0.125)}" // ${r.dientes} DTS`],
+    ["Material / Cut",r.material],["Esquinas / Corner radius",r.forma==="RECTANGULAR"?r.esq:"N/A"],["Pulgadas / Inches",r.flecha],["Tipo / Type",r.tipoSuaje],
+    ["Acabado",r.acabado],["Tipo de corte / Type of cut",r.nivel==="Medio"?"MEDIO CORTE":"CORTE COMPLETO"],["Tipo de aplicación",r.aplicacion]];
+  doc.autoTable({startY:37,margin:{left:M,right:M},theme:"grid",body:filas.map(x=>[x[0],String(x[1]||"—")]),
+    styles:{font:"helvetica",fontSize:10,cellPadding:{top:1.9,bottom:1.9,left:3,right:3},lineColor:[208,211,220],lineWidth:0.2,textColor:[26,29,38]},
+    columnStyles:{0:{cellWidth:70,fillColor:[244,245,248],fontStyle:"bold"}},
+    didParseCell:h=>{if(h.row.index===0){h.cell.styles.fillColor=[26,29,38];h.cell.styles.textColor=255;h.cell.styles.fontStyle="bold";h.cell.styles.fontSize=12}}});
+  const y=doc.lastAutoTable.finalY+7;
+  doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(26,29,38);doc.text("Posición en el rollo",M,y);
+  const an=Math.min(150,(262-y)*1.6);
+  doc.addImage(esquema(num(r.eje),num(r.des)),"PNG",(W-an)/2,y+3,an,an/1.6,undefined,"FAST");
+  doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(68,72,81);doc.text("Etiquetas y Empaque Flexible",M,273);
+  return doc.output("blob");
+}
+// Arma el correo de cotización como borrador de Outlook (.eml sin enviar), uno por proveedor.
+const saludo=(h=new Date().getHours())=>h>=5&&h<12?"Buenos días":h>=12&&h<19?"Buenas tardes":"Buenas noches";
+async function makeCorreos(r,diseno){
+  const trazable=TRAZABLES.includes(r.forma);let falla="";
+  const t=trazable?datosTrazo(r,m=>falla=m):null;
+  if(trazable&&!t)throw new Error(falla);
+  if(!trazable&&!diseno)throw new Error(`La forma ${r.forma} no se puede dibujar aquí: adjunta el PDF del diseño para poder emitir el correo.`);
+  const b64=async b=>(await aBase64(b)).replace(/.{76}/g,"$&\r\n");
+  const texto=s=>b64(new Blob([s])),palabra=async s=>`=?UTF-8?B?${await aBase64(new Blob([s]))}?=`;
+  const medida=`${+r.eje}x${+r.des}`;
+  const adjuntos=[[`Solicitud_${r.folio}_${medida}.pdf`,await makeSolicitudPdf(r)],[`Diseno_${r.folio}_${medida}.pdf`,trazable?await makeTrazo(t):diseno]];
+  const tabla=[["Número de solicitud ETICOM",r.folio],["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Sistema",r.sistema]];
+  const td="border:1px solid #d0d3dc;padding:4px 12px";
+  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de cotizar la siguiente herramienta. Adjunto solicitud y diseño.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a sus comentarios. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  const salida=[];
+  for(const prov of r.proveedores||[]){
+    const correos=proveedores().find(p=>p.nombre===prov)?.correos||[];
+    const limite="eticom-"+Date.now();
+    const partes=[`X-Unsent: 1`,`To: ${correos[0]||""}`,...(correos.length>1?[`Cc: ${correos.slice(1).join(", ")}`]:[]),
+      `Subject: ${await palabra(`COTIZACIÓN ${medida.toUpperCase()} · ${r.folio}`)}`,`MIME-Version: 1.0`,`Content-Type: multipart/mixed; boundary="${limite}"`,``,
+      `--${limite}`,`Content-Type: text/html; charset=utf-8`,`Content-Transfer-Encoding: base64`,``,await texto(html)];
+    for(const [nombre,blob] of adjuntos)partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
+    partes.push(`--${limite}--`,``);
+    salida.push({prov,sinCorreo:!correos.length,nombre:`Correo_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})});
+  }
+  return salida;
 }
 // Excel con diseño: se arma el archivo aquí porque la librería mini no permite dar estilo
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -770,6 +756,7 @@ function parecidos(c,eje,des){
     .filter(Boolean).sort((a,b)=>a.dif-b.dif).slice(0,10);
 }
 let compA="";
+const DISENOS={}; // PDF de diseño elegido para el correo (solo en pantalla, no se guarda)
 const COTEJOS={}; // cruce de la última cotización leída (solo en pantalla, no se guarda)
 const ALERTAS=[["atrasado","Atrasados"],["quieto","Sin movimiento"]];
 const abierto=r=>!["Disponible","Cancelada"].includes(r.status);
@@ -904,6 +891,7 @@ async function openSol(id){
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
+   ${st==="En cotización"&&!TRAZABLES.includes(r.forma)?`<div style="margin:6px 0 12px"><b style="font-size:13px">Diseño del suaje (PDF, obligatorio para el correo)</b><br><input type="file" id="diseno" accept=".pdf,application/pdf"> <span id="disnom" style="font-size:13px">${DISENOS[id]?"Elegido: "+esc(DISENOS[id].name):""}</span></div>`:""}
    ${cotizando?`<div><button type="button" class="btn s" id="manual" style="margin:4px 0 10px">+ Capturar cotización a mano</button></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
@@ -915,7 +903,7 @@ async function openSol(id){
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
   const pedir=st==="Cotización recibida"&&elegida;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-xlsx" id="sxls">Excel para proveedor</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn s" id="smail">${r.correo?"Reenviar correo":"Enviar correo"}</button>`:""}${pedir?`<button class="btn d" id="pver">Ver pedido</button><button class="btn s" id="pmano">Marcar como enviado</button><button class="btn p" id="penv">Generar y enviar pedido</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
+  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${pedir?`<button class="btn d" id="pver">Ver pedido</button><button class="btn s" id="pmano">Marcar como enviado</button><button class="btn p" id="penv">Generar y enviar pedido</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if(f.gnum)f.gnum.oninput=()=>{const c=guessCarrier(f.gnum.value);if(c)f.gcar.value=c};
@@ -927,10 +915,13 @@ async function openSol(id){
   $("#tbody").querySelectorAll("[data-gest]").forEach(b=>b.onclick=async e=>{e.preventDefault();const i=+b.dataset.gest;const est=f.cm.value.trim();if(!est){$("#aerr").textContent="Escribe el estado de la guía en Comentario (ej. En aduana, Entregada).";return}
     await commit("et_guardar_guia",{p_guia:r.guias[i].id,p_estado:est},`Guía ${r.guias[i].num}: ${est}`)});
   if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit(...estatus("Cancelada","Cancelada"))};
-  if($("#sxls"))$("#sxls").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Cotizacion_${r.folio}_${+r.eje}x${+r.des}.xlsx`;await dl.save({filename:n,data:await makeSolicitudXlsx(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el Excel: "+(x?.message||x)}};
+  if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
-  if($("#smail"))$("#smail").onclick=async e=>{if(r.correo&&!confirm("Esta solicitud ya se envió por correo. ¿Enviarla otra vez?"))return;
-    e.target.disabled=true;$("#aerr").textContent="Enviando correo…";const res=await enviarCorreo(r);$("#aerr").textContent=res;e.target.disabled=false;renderComp()};
+  if($("#diseno"))$("#diseno").onchange=e=>{const a=e.target.files[0];if(a&&!/\.pdf$/i.test(a.name)){e.target.value="";return $("#aerr").textContent="El diseño debe ser un PDF."}DISENOS[id]=a;$("#disnom").textContent=a?"Elegido: "+a.name:"";$("#aerr").textContent=""};
+  if($("#smail"))$("#smail").onclick=async e=>{e.target.disabled=true;$("#aerr").textContent="Preparando correo…";
+    try{const dl=await window.claude.use("downloads"),l=await makeCorreos(r,DISENOS[id]);for(const c of l)await dl.save({filename:c.nombre,data:c.data});
+      const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}
+    catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false};
   // Guarda y vuelve a abrir la solicitud para seguir en el mismo lugar
   const avanzar=async(funcion,args,a,aviso)=>{if(!await commit(funcion,args,a))return;await openSol(id);if(aviso)$("#aerr").textContent=aviso};
   const llegoCorreo=async entrada=>{
