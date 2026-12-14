@@ -811,7 +811,7 @@ async function makePdf(d){
   return doc.output("blob");
 }
 /* Cilindros magnéticos (de la hoja CILINDROS MAGNETICOS, 11 dic 2026). [grupo, dientes, piezas, nota] */
-const CIL_GRUPOS={"mx10":"México 10\"","mx11":"México 11\"","fa":"FA10 / FA6","mo":"MO","mty":"Monterrey"};
+const CIL_GRUPOS={"mx10":"México 10\"","mx11":"México 11\"","fa":"FA10 / FA6","mo":"MO","mty":"Monterrey"};window.eticomGrupos=CIL_GRUPOS;
 const CIL=[]; // se llena desde Supabase después de iniciar sesión
 const PITCH=3.175;
 const nv=id=>parseFloat(String($(id).value).replace(",","."));
@@ -1231,14 +1231,14 @@ async function openCil(id){
    ${c?`<label class="w">Comentario del cambio<input name="cm" placeholder="Ej. Llegó cilindro nuevo"></label>`:""}
    ${firmaField(fm0)}</form><p class="err" id="cerr"></p>
    ${c?`<b style="font-size:13px">Historial</b><ul class="log">${log.length?log.map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join(""):"<li>Sin movimientos registrados todavía.</li>"}</ul>`:""}`;
-  $(F).innerHTML=`${c?`<button class="btn s" id="cdel" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cancelar</button><button class="btn p" id="csave">Guardar</button>`;
-  const go=async del=>{const f=$("#cilF");if(!f.reportValidity())return;const firma=f.elements.firma.value.trim();lsSet("firma",firma);
+  $(F).innerHTML=`${c&&puedeBorrar()?`<button class="btn s" id="cdel" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cancelar</button><button class="btn p" id="csave">Guardar</button>`;
+  const go=async()=>{const f=$("#cilF");if(!f.reportValidity())return;const firma=f.elements.firma.value.trim();lsSet("firma",firma);
     const q=parseInt(f.elements.q.value);if(isNaN(q)||q<0){$("#cerr").textContent="Piezas debe ser un número.";return}
     const gsel=c?c.g:f.elements.g.value;const qc=gsel==="fa"&&f.elements.qc?parseInt(f.elements.qc.value)||0:0;
-    if(c){const cm=f.elements.cm.value.trim();if(del&&!cm){$("#cerr").textContent="Para eliminar escribe el motivo en Comentario del cambio.";return}
-      const prev=c.o||{g:c.g,t:c.t};const a=del?"Eliminado":c.g==="fa"?`Regular ${c.q} → ${q}, Quick Change ${c.qc} → ${qc}`:`Piezas ${c.q} → ${q}`;
-      const doc={...prev,g:c.g,t:c.t,q,qc,nt:f.elements.nt.value.trim(),deleted:del||undefined,log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a,n:cm}].slice(-30)};
-      if(doc.deleted===undefined)delete doc.deleted;
+    if(c){const cm=f.elements.cm.value.trim();
+      const prev=c.o||{g:c.g,t:c.t};const a=c.g==="fa"?`Regular ${c.q} → ${q}, Quick Change ${c.qc} → ${qc}`:`Piezas ${c.q} → ${q}`;
+      const doc={...prev,g:c.g,t:c.t,q,qc,nt:f.elements.nt.value.trim(),log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a,n:cm}].slice(-30)};
+      delete doc.deleted;
       if(!await cilSave(c.id,doc,`${CIL_GRUPOS[c.g]} ${c.t} dientes: ${a}`,firma))return;
     }else{const g=f.elements.g.value,t=parseInt(f.elements.t.value);if(!(t>0)){$("#cerr").textContent="Dientes debe ser un número.";return}
       const id=cid(g,t);if(cyl().some(x=>x.id===id)){$("#cerr").textContent=`Ya existe ${CIL_GRUPOS[g]} de ${t} dientes. Ábrelo y cambia sus piezas.`;return}
@@ -1246,7 +1246,9 @@ async function openCil(id){
       if(!await cilSave(id,doc,`Alta ${CIL_GRUPOS[g]} ${t} dientes`,firma))return;}
     d.close();renderCil();toast("Cilindro guardado")};
   if(!c){const gs=$("#cilF").elements.g;const upd=()=>{const isfa=gs.value==="fa";$("#qcl").hidden=!isfa;$("#qlab").textContent=isfa?"Piezas Regular":"Piezas"};gs.onchange=upd;upd()}
-  $("#csave").onclick=()=>go(false);if(c)$("#cdel").onclick=()=>go(true);
+  $("#csave").onclick=()=>go();
+  if($("#cdel")&&c)$("#cdel").onclick=()=>{const x=window.eticomCilindro(c.id);d.close();
+    pedirEliminar(`${CIL_GRUPOS[c.g]} · ${c.t} dientes`,"cilindro",x?.id,c.o?._version??x?.version,()=>renderCil())};
   d.showModal();
 }
 function initCalc(){if($("#cgr").dataset.on)return;$("#cgr").dataset.on=1;
@@ -1408,20 +1410,13 @@ async function openTool(no){
    ${enCurso?`<p class="notice" style="margin:0 0 12px">${enCurso.rep.tipo==="Rechazo"?"Rechazada":"En reposición / reafilado"}: <b>${esc(enCurso.folio)}</b> · ${esc(enCurso.status)} <button type="button" class="btn s" id="versol">Ver solicitud</button></p>`:""}
    <form class="form" id="sform">${esSuaje?"":`<label>Estatus<select name="st">${STATUS_MANO.map(s=>`<option ${s===t.status?"selected":""}>${s}</option>`).join("")}</select></label>
    <label class="w">Comentario del cambio <span class="hint">(quién lo tiene, por qué, a dónde va)</span><input name="nt" placeholder="Ej. Se envía a afilar con proveedor"></label>`}${firmaField(await myName())}</form>
-   <div id="delbox" hidden class="notice" style="border-color:var(--err);margin-bottom:12px"><b>¿Eliminar este suaje de la lista?</b> Quedará registrado en el historial con tu firma. ${esSuaje?`Escribe el motivo y confirma.<input id="delmotivo" placeholder="Motivo" style="width:100%;margin-top:8px">`:`Escribe el motivo en "Comentario del cambio" y confirma.`}<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="delno">No, conservar</button><button class="btn" id="delyes" style="background:var(--err);color:#fff">Sí, eliminar</button></div></div>
    <p class="err" id="serr"></p><b style="font-size:13px">Historial</b><ul class="log">${log.length?log.map(l=>`<li>${new Date(l.t).toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"short"})} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):l.by&&names[l.by]?" · "+esc(names[l.by]):""}</li>`).join(""):"<li>Sin movimientos registrados todavía.</li>"}</ul>`;
-  $("#tfoot").innerHTML=`<button class="btn s" id="del" style="margin-right:auto;color:var(--err)">Eliminar</button><button class="btn s" data-close>Cerrar</button>${!esSuaje?`<button class="btn d" id="sst">Guardar estatus</button>`:enCurso?"":`<button class="btn s" id="srech" style="color:var(--err)">Rechazar herramienta</button><button class="btn p" id="srep">Solicitar reposición / reafilado</button>`}`;
+  $("#tfoot").innerHTML=`${puedeBorrar()?`<button class="btn s" id="del" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cerrar</button>${!esSuaje?`<button class="btn d" id="sst">Guardar estatus</button>`:enCurso?"":`<button class="btn s" id="srech" style="color:var(--err)">Rechazar herramienta</button><button class="btn p" id="srep">Solicitar reposición / reafilado</button>`}`;
   if($("#versol"))$("#versol").onclick=()=>{$("#dlgTool").close();openSol(enCurso.folio)};
   if($("#srep"))$("#srep").onclick=()=>pedirReposicion(c,t);
   if($("#srech"))$("#srech").onclick=()=>pedirReposicion(c,t,true);
-  $("#del").onclick=()=>{$("#delbox").hidden=false;$("#delbox").scrollIntoView({block:"nearest"})};
-  $("#delno").onclick=e=>{e.preventDefault();$("#delbox").hidden=true};
-  $("#delyes").onclick=async e=>{e.preventDefault();const fm=$("#sform"),nt=(esSuaje?$("#delmotivo").value:fm.elements.nt.value).trim(),firma=fm.elements.firma.value.trim();
-    if(!nt||!firma){$("#serr").textContent="Para eliminar escribe el motivo y tu firma.";return}
-    lsSet("firma",firma);const prev=t.o||{cat:c.id,no:t.no};
-    const doc={...prev,cat:c.id,no:t.no,deleted:true,updatedAt:Date.now(),log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a:"Eliminado de la lista",n:nt}].slice(-30)};
-    if(!await save(key(c.id,t.no),doc,{firma,a:`Eliminó ${refDe(c,t)}: ${nt}`}))return;
-    $("#dlgTool").close();render();toast(`${refDe(c,t)}: eliminado`)};
+  if($("#del"))$("#del").onclick=()=>{const x=window.eticomRenglon(clave);$("#dlgTool").close();
+    pedirEliminar(`${c.label} · ${refDe(c,t)}`,"herramienta",x?.id,t.o?._version??x?.version,()=>render())};
   if($("#sst"))$("#sst").onclick=async()=>{
     const fm=$("#sform"),st=fm.elements.st.value,nt=fm.elements.nt.value.trim(),firma=fm.elements.firma.value.trim();
     if(!fm.reportValidity())return;lsSet("firma",firma);
@@ -1432,6 +1427,20 @@ async function openTool(no){
     $("#dlgTool").close();render();toast(`${refDe(c,t)}: ${st}`);
   };
   $("#dlgTool").showModal();
+}
+// Eliminar: solo administrador o ingeniería, con motivo y contraseña. La base lo vuelve a revisar.
+const puedeBorrar=()=>["administrador","ingenieria"].includes(window.eticomPerfil);
+function pedirEliminar(titulo,tipo,id,version,despues){
+  $("#nh").textContent="Eliminar de la lista";
+  $("#nb").innerHTML=`<p style="margin-top:0"><b>${esc(titulo)}</b><br>Sale de la lista. Su historial se conserva y se puede consultar o restaurar en Catálogos → Herramientas eliminadas.</p><form class="form" id="nform" autocomplete="off"><label class="w">Motivo<textarea name="motivo" rows="3" required></textarea></label><label class="w">Tu contraseña<input name="clave" type="password" required autocomplete="current-password"></label></form><p class="err" id="nerr"></p>`;
+  $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn" id="save" style="background:var(--err);color:#fff">Eliminar</button>`;
+  const enviar=async()=>{const fm=$("#nform");if(!fm.reportValidity())return;$("#save").disabled=true;let x;
+    try{x=await window.eticomSol("et_eliminar_herramienta",{p_tipo:tipo,p_id:id,p_version:version,p_clave:fm.elements.clave.value,p_motivo:fm.elements.motivo.value.trim()})}
+    catch(e){x={ok:false,error:e?.message||"sin permiso"}}
+    if(!x?.ok){$("#save").disabled=false;fm.elements.clave.value="";return $("#nerr").textContent=x?.error||"No se pudo eliminar."}
+    $("#dlgNew").close();$("#nb").innerHTML="";despues();toast(`${titulo}: eliminado`)};
+  $("#save").onclick=enviar;$("#nform").onsubmit=e=>{e.preventDefault();enviar()};
+  $("#dlgNew").showModal();
 }
 // Solicitud de reposición / reafilado, o rechazo, de una herramienta que ya existe
 async function pedirReposicion(c,t,rechazo=false){

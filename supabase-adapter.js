@@ -97,16 +97,59 @@
         ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"], ["destinatarios", "Ingeniería"]]
           .map(([k, l]) => `<button type="button" class="btn s" data-sec="${k}">${l}</button>`).join("")}
         ${Object.entries(OPCIONES).map(([k, l]) => `<button type="button" class="btn s" data-opcion="${k}">${l}</button>`).join("")}
+        ${["administrador", "ingenieria"].includes(yo.perfil) ? '<button type="button" class="btn s" data-eliminadas>Herramientas eliminadas</button>' : ""}
       </div>`;
     const boton = caja.querySelector("#catBtn"), lista = boton.nextElementSibling;
     const mostrar = si => { lista.hidden = !si; lista.style.display = si ? "flex" : "none"; boton.setAttribute("aria-expanded", si); };
     boton.onclick = () => mostrar(lista.hidden);
-    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); const o = e.target.closest("[data-opcion]"); if (o) abrirOpciones(o.dataset.opcion); });
+    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); const o = e.target.closest("[data-opcion]"); if (o) abrirOpciones(o.dataset.opcion); if (e.target.closest("[data-eliminadas]")) abrirEliminadas(); });
     // Se cierra al elegir una opción, al hacer clic fuera o con Escape.
     document.addEventListener("click", e => { if (e.target !== boton) mostrar(false); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") mostrar(false); });
     donde.appendChild(caja);
   }
+  // Lo eliminado no se borra de la base: aquí se consulta con su historial y se puede restaurar.
+  function abrirEliminadas() {
+    const d = ventana("Herramientas eliminadas", `<input type="search" data-buscar placeholder="Buscar por medida, número, cliente, motivo…" aria-label="Buscar" style="width:100%;margin-bottom:10px"><div data-lista></div>`);
+    const lista = d.querySelector("[data-lista]"), buscar = d.querySelector("[data-buscar]");
+    let filas = [];
+    const cuando = t => new Date(t).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+    const pintar = () => {
+      const q = buscar.value.trim().toLowerCase();
+      lista.innerHTML = filas.map((x, i) => [x, i]).filter(([x]) => !q || x.texto.includes(q)).map(([x, i]) => `<div style="border:1px solid #dde0e7;border-radius:10px;padding:10px;margin-bottom:8px">
+        <b>${h(x.titulo)}</b><br><small>${x.baja ? `Eliminó ${h(x.baja.firma)} · ${h(cuando(x.baja.creado_en))} · Motivo: ${h(x.baja.nota)}` : "Sin registro de quién la eliminó"}</small>
+        <details style="margin:6px 0"><summary style="cursor:pointer;font-size:13px">Datos e historial completo</summary>
+          <p style="margin:6px 0;font-size:13px">${x.datos.map(([k, v]) => `${h(k)}: <b>${h(v)}</b>`).join(" · ")}</p>
+          <ul class="log">${x.historial.map(m => `<li>${h(cuando(m.creado_en))} · ${h(m.accion)}${m.nota ? " — " + h(m.nota) : ""} · ${h(m.firma || "")}</li>`).join("")}</ul></details>
+        <button type="button" class="btn s" data-restaurar="${i}">Restaurar a la lista</button></div>`).join("") || `<p>${filas.length ? "Nada coincide con la búsqueda." : "No hay herramientas eliminadas."}</p>`;
+    };
+    const leer = async () => {
+      const x = await rpc("et_listar_eliminadas");
+      const armar = (tipo, r, titulo, datos) => {
+        const historial = r.historial || [], baja = [...historial].reverse().find(m => /^Eliminado/.test(m.accion));
+        return { tipo, id: r.id, titulo, datos, historial, baja, texto: [titulo, ...datos.map(v => v[1]), baja?.firma, baja?.nota].join(" ").toLowerCase() };
+      };
+      filas = [
+        ...x.herramientas.map(r => {
+          const datos = (encabezados[r.lista] || []).map((e, i) => [e, r.valores[i]]).filter(([e, v]) => v && e !== "No.");
+          return armar("herramienta", r, `${etiquetas[r.lista] || r.lista} · ${datos[0]?.[1] || ""}${datos.some(v => v[0] === "#") ? " · # " + datos.find(v => v[0] === "#")[1] : ""}`, datos);
+        }),
+        ...x.cilindros.map(r => armar("cilindro", r, `Cilindro magnético ${window.eticomGrupos?.[r.grupo] || r.grupo} · ${r.dientes} dientes`, [["Piezas", r.piezas]]))];
+      pintar();
+    };
+    buscar.oninput = pintar;
+    lista.onclick = e => {
+      const x = filas[e.target.closest("[data-restaurar]")?.dataset.restaurar];
+      if (!x || !confirm(`¿Restaurar ${x.titulo} a la lista?`)) return;
+      intentar(d, async () => {
+        await window.eticomSol("et_restaurar_herramienta", { p_tipo: x.tipo, p_id: x.id });
+        await leer();
+        return "Restaurada: ya aparece en su lista.";
+      });
+    };
+    intentar(d, leer);
+  }
+
   function abrirUsuarios() {
     const d = ventana("Usuarios", `
       <div data-lista></div>
@@ -189,14 +232,14 @@
   // ---------- Listas base ----------
   const fila = new Map();       // "lista__numero" → { id, version }
   const cilindro = new Map();   // "grupo-dientes" → { id, version }
-  const encabezados = {};
+  const encabezados = {}, etiquetas = {};
 
   window.eticomCatalogos = async () => {
     await sesion;
     const x = await rpc("et_cargar_listas");
     const listas = [], hojas = {};
     for (const l of x.listas) {
-      encabezados[l.id] = l.encabezados;
+      encabezados[l.id] = l.encabezados; etiquetas[l.id] = l.etiqueta;
       const rows = l.renglones.map(r => r[2]);
       if (l.tipo === "hoja") { hojas[l.id] = { titulo: l.titulo, sub: l.subtitulo, headers: l.encabezados, rows }; continue; }
       for (const [id, version, valores] of l.renglones) fila.set(`${l.id}__${valores[0]}`, { id, version });
@@ -338,6 +381,8 @@
 
   // Solicitudes: cada acción llama a su función de la base.
   window.eticomLeer = rpc; // consultas que no cambian nada
+  window.eticomRenglon = clave => fila.get(clave);
+  window.eticomCilindro = clave => cilindro.get(clave);
   window.eticomSol = async (funcion, args) => {
     try { return await rpc(funcion, args); }
     finally { await refrescar(); }
