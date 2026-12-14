@@ -819,6 +819,7 @@ async function openSolNew(){
    <label>Dientes<input name="dientes" inputmode="numeric" required></label>
    <label>Separación al desarrollo (mm)<input name="sep" readonly placeholder="Se calcula sola"></label>
    <label>Separación al eje (mm)<input name="sepEje" inputmode="decimal" required></label>
+   <label id="ldis">Trazo de suaje (PDF)<input name="diseno" type="file" accept=".pdf,application/pdf" style="font-size:13px"><small id="disok" style="color:var(--muted);overflow-wrap:anywhere"></small></label>
    <div class="w"><b style="font-size:13px">Posición en el rollo</b><div id="esq-rollo" style="max-width:430px"></div></div>
    <div class="sec-t">Cliente y proveedor</div>
    <label>Cliente<input name="cliente"></label><label>Vendedor<select name="vendedor"><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
@@ -853,6 +854,10 @@ async function openSolNew(){
   f.sistema.onchange=modo;f.sistema.value=sysOf(f.cat.value);
   f.addEventListener("input",e=>{if(e.target.name==="flecha"&&!digital()){const l=listaSug();if(l)f.cat.value=l.id}
     upd();if(e.target.name==="eje"||e.target.name==="des"||e.target.name==="flecha")sug();pintarRollo()});modo();
+  // Si la forma no se puede dibujar, el trazo en PDF es obligatorio
+  const pedirTrazo=()=>{const dibuja=TRAZABLES.includes(f.forma.value);$("#ldis").hidden=dibuja;$("#ldis").style.display=dibuja?"none":"";f.diseno.required=!dibuja&&!!f.forma.value;if(dibuja){f.diseno.value="";$("#disok").textContent=""}};
+  f.forma.addEventListener("change",pedirTrazo);pedirTrazo();
+  f.diseno.addEventListener("change",()=>{const a=f.diseno.files[0],mal=a&&!/\.pdf$/i.test(a.name);if(mal)f.diseno.value="";$("#serr2").textContent=mal?"El trazo debe ser un PDF.":"";$("#disok").textContent=f.diseno.files[0]?"✓ Adjunto: "+f.diseno.files[0].name:""});
   function pintarRollo(){const eje=num(f.eje.value),des=num(f.des.value),c=$("#esq-rollo");
     c.innerHTML="";if(eje>0&&des>0){const k=esquema(eje,des);k.style.cssText="width:100%;height:auto;border:1px solid var(--line);border-radius:8px";c.appendChild(k)}else c.innerHTML='<p class="hint" style="margin:4px 0;color:var(--muted)">Captura las medidas para ver el esquema.</p>'}
   pintarRollo();
@@ -862,6 +867,8 @@ async function openSolNew(){
   $("#ssave").onclick=async()=>{
     if(!f.reportValidity())return;
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
+    const trazo=f.diseno.files[0];
+    if(!TRAZABLES.includes(f.forma.value)&&!trazo){$("#serr2").textContent="Adjunta el trazo de suaje en PDF: la forma "+f.forma.value+" lo necesita.";return}
     const firma=f.firma.value.trim();lsSet("firma",firma);
     const boton=$("#ssave");boton.disabled=true;
     const g=n=>f[n].value.trim();
@@ -870,6 +877,7 @@ async function openSolNew(){
     let folio;
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
+    if(trazo)DISENOS[folio]=trazo;
     $("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada`)};
   $("#dlgNew").showModal();
 }
