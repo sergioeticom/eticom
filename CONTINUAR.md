@@ -15,6 +15,12 @@ Nota para retomar el trabajo con Claude Code. Responder en español; el usuario 
 ## Estado
 Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, ingeniería), solicitud de suaje con trazo y adjuntos, flujo por estatus con correos arrastrados y lectura de precios, envío de correo (ver `CORREO.md`).
 
+## Estructura nueva (rama `estructura-bd-etapa-1`, sin publicar)
+- Base: tablas y funciones `et_` (`sql/02` a `sql/06`), con usuarios propios (perfiles administrador, compras, vendedor, ingenieria, consulta). Las tablas anteriores siguen intactas y `main` las usa.
+- La página de esta rama ya lee y guarda en `et_`.
+- Falta: probarla con el usuario; Edge Functions (adjuntos, correos guardados y envío) al final.
+- Antes de publicar: volver a copiar lo capturado en las tablas anteriores (solicitudes, catálogos y cambios de listas), limpiar los registros de prueba en `et_` con autorización del usuario y ajustar el folio.
+
 ## Pendiente
 - Sistemas: conectar Microsoft 365 según `CORREO.md` y probar un envío real.
 - Ajustar la lectura de correos con ejemplos reales (fuera de este repositorio).

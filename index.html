@@ -446,7 +446,6 @@ async function makePedido(r,p){
 }
 // Envía la solicitud por correo y regresa el resumen de lo que pasó
 async function enviarCorreo(r){
-  const firma=window.eticomUsuario||lsGet("firma")||"";
   try{
     let trazo=null;const t=datosTrazo(r,()=>{});
     if(t)trazo=await aBase64(await makeTrazo(t));
@@ -455,7 +454,6 @@ async function enviarCorreo(r){
     const partes=[x.enviados.length?"Correo enviado a: "+x.enviados.join(", "):"No se envió ningún correo"];
     if(x.sinCorreo.length)partes.push("sin correo capturado: "+x.sinCorreo.join(", "));
     if(x.errores.length)partes.push("falló: "+x.errores.join(", "));
-    if(x.enviados.length){const actual=SOL[r.folio]||r;await solSave(r.folio,{...actual,correo:{t:Date.now(),a:x.enviados},log:logAdd(actual,firma,partes.join(" · "))},`${r.folio}: correo enviado`,firma)}
     return partes.join(" · ");
   }catch(e){return "No se pudo enviar el correo: "+(e?.message||e)}
 }
@@ -613,12 +611,7 @@ function renderComp(){
   lastComp=list;
   $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${esc(r.eje)} X ${esc(r.des)}</td><td class="c">${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap ${a[2]?"mid":"out"}" style="display:inline-block;margin:0 4px 4px 0;font-size:12px">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
 }
-async function solSave(id,doc,a,firma){
-  SOL[id]=doc;const mt={t:Date.now(),by:me,firma,a};meta.compras=mt;
-  if(!db){renderComp();toast("Guardado solo en esta vista (sin conexión a la base compartida)");return true}
-  try{await db.doc("solicitudes/"+id).set(doc);await db.doc("meta/compras").set(mt);return true}catch(e){toast("No se pudo guardar: "+(e?.message||"sin permiso"));return false}
-}
-const logAdd=(r,firma,a,n)=>[...(r.log||[]),{t:Date.now(),by:me,firma,a,n:n||""}].slice(-60);
+const numero=v=>parseFloat(String(v??"").replace(/,/g,""))||null;
 // Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
 const COTIZABLES=["Suaje","Cilindro magnético","Cilindro impresor","Hot stamping / embosado","Suaje folding carton","Sello sonrisa","Herramental de serigrafía"];
 function elegirCotizacion(){
@@ -692,15 +685,15 @@ async function openSolNew(){
     if(!elegidos().length){$("#serr2").textContent="Elige al menos un proveedor.";return}
     const firma=f.firma.value.trim();lsSet("firma",firma);
     const adj=[...f.elements.adjuntos.files],malas=archivoMalo(adj);if(malas){$("#serr2").textContent=malas;return}
-    const nums=Object.keys(SOL).map(k=>parseInt(k.replace(/\D/g,""))||0);const folio="SOL-"+String(Math.max(0,...nums)+1).padStart(4,"0");
-    let archivos=[];const boton=$("#ssave");boton.disabled=true;
-    try{archivos=await subirArchivos("solicitudes/"+folio,adj,m=>$("#serr2").textContent=m)}
-    catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo subir el documento: "+(e?.message||"error");return}
+    if(adj.length){$("#serr2").textContent="Los archivos adjuntos estarán disponibles en una etapa posterior. Quita el archivo para continuar.";return}
+    const boton=$("#ssave");boton.disabled=true;
     const g=n=>f[n].value.trim();
-    const doc={folio,status:"En cotización",motivo:"Nuevo",cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
-      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),proveedor:elegidos().join(", "),notas:g("notas"),archivos,guias:[],created:Date.now(),
-      log:[{t:Date.now(),by:me,firma,a:"Solicitud de cotización creada"}]};
-    if(!await solSave(folio,doc,`${folio} creada`,firma)){boton.disabled=false;return}$("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada. Enviando correo…`);const res=await enviarCorreo(doc);renderComp();toast(`${folio}: ${res}`)};
+    const doc={cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
+      cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),notas:g("notas")};
+    let folio;
+    try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
+    catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
+    $("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada`)};
   $("#dlgNew").showModal();
 }
 async function openSol(id){
@@ -737,18 +730,20 @@ async function openSol(id){
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if(f.gnum)f.gnum.oninput=()=>{const c=guessCarrier(f.gnum.value);if(c)f.gcar.value=c};
-  const commit=async(patch,a)=>{const firma=fir();if(!firma)return;const cm=f.cm.value.trim();const doc={...r,...patch,log:logAdd(r,firma,a,cm)};if(await solSave(id,doc,`${r.folio}: ${a}`,firma)){$("#dlgTool").close();renderComp();toast(`${r.folio}: ${a}`)}};
+  // Cada acción llama a su función en la base, con la versión que se abrió para no pisar cambios ajenos.
+  const commit=async(funcion,args,a)=>{if(!fir())return false;
+    try{await window.eticomSol(funcion,{p_id:r._id,p_version:r._version,...args})}catch(e){$("#aerr").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return false}
+    $("#dlgTool").close();renderComp();toast(`${r.folio}: ${a}`);return true};
+  const estatus=(status,a)=>["et_cambiar_estatus",{p_status:status,p_accion:a,p_nota:f.cm.value.trim()||null},a];
   $("#tbody").querySelectorAll("[data-gest]").forEach(b=>b.onclick=async e=>{e.preventDefault();const i=+b.dataset.gest;const est=f.cm.value.trim();if(!est){$("#aerr").textContent="Escribe el estado de la guía en Comentario (ej. En aduana, Entregada).";return}
-    const guias=(r.guias||[]).map((g,k)=>k===i?{...g,estado:est,te:Date.now()}:g);await commit({guias},`Guía ${r.guias[i].num}: ${est}`)});
-  $("#sadj").onchange=async e=>{const l=[...e.target.files],malas=archivoMalo(l),error=m=>$("#aerr").textContent=m;if(malas)return error(malas);
-    try{const nuevos=await subirArchivos("solicitudes/"+r.folio,l,error);await commit({archivos:[...(r.archivos||[]),...nuevos]},"Documento adjunto: "+nuevos.map(x=>x.nombre).join(", "))}
-    catch(x){error("No se pudo subir: "+(x?.message||"error"))}};
-  if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit({status:"Cancelada"},"Cancelada")};
+    await commit("et_guardar_guia",{p_guia:r.guias[i].id,p_estado:est},`Guía ${r.guias[i].num}: ${est}`)});
+  $("#sadj").onchange=e=>{e.target.value="";$("#aerr").textContent="Los archivos adjuntos estarán disponibles en una etapa posterior."};
+  if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit(...estatus("Cancelada","Cancelada"))};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
   if($("#smail"))$("#smail").onclick=async e=>{if(r.correo&&!confirm("Esta solicitud ya se envió por correo. ¿Enviarla otra vez?"))return;
     e.target.disabled=true;$("#aerr").textContent="Enviando correo…";const res=await enviarCorreo(r);$("#aerr").textContent=res;e.target.disabled=false;renderComp()};
   // Guarda y vuelve a abrir la solicitud para seguir en el mismo lugar
-  const avanzar=async(patch,a,aviso)=>{await commit(patch,a);await openSol(id);if(aviso)$("#aerr").textContent=aviso};
+  const avanzar=async(funcion,args,a,aviso)=>{if(!await commit(funcion,args,a))return;await openSol(id);if(aviso)$("#aerr").textContent=aviso};
   const llegoCorreo=async entrada=>{
     const error=m=>$("#aerr").textContent=m,esArchivo=typeof entrada!=="string";
     if(esArchivo&&/\.msg$/i.test(entrada.name))return error("Los archivos .msg no se pueden leer. Guarda el correo como .eml o pega su texto.");
@@ -756,20 +751,18 @@ async function openSol(id){
     try{
       error("Leyendo…");
       const c=await leerCorreo(entrada),texto=c.asunto+"\n"+c.texto;
-      const archivo=esArchivo?entrada:new File([entrada],"Correo pegado.txt",{type:"text/plain"});
-      if(archivo.size>10485760)return error("El archivo pesa más de 10 MB.");
-      const ext=archivo.name.match(/\.[^.]+$/)[0].toLowerCase(),ruta=`solicitudes/${r.folio}/recibido-${Date.now()}${ext}`;
-      await window.eticomArchivos.subir(ruta,archivo);
-      const correos=[...(r.correos||[]),{nombre:c.asunto||archivo.name,ruta,t:Date.now()}];
+      // El correo se lee pero todavía no se guarda como archivo (etapa posterior).
+      const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
       if(cotizando){
         const p=buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
-        return avanzar({status:"Cotización recibida",correos,cots:[...cots,{prov,precio:p?String(p.precio):"",moneda:p?.moneda||"USD",nota,t:Date.now()}]},"Cotización recibida");
+        return avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida",sinArchivo);
       }
-      if(st==="Pedido enviado")return avanzar({status:"Trabajando herramental",correos},"Confirmación recibida: trabajando herramental");
+      if(st==="Pedido enviado")return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo);
       const g=buscarGuia(texto),nueva=g&&!(r.guias||[]).some(x=>x.num===g.num);
-      return avanzar({status:"En tránsito",correos,...(nueva?{guias:[...(r.guias||[]),{...g,tramo:"Origen EE. UU.",t:Date.now()}]}:{})},nueva?`Envío recibido: guía ${g.carrier} ${g.num}`:"Envío recibido",g?"":"No encontré el número de guía: captúralo abajo.");
+      if(nueva)return avanzar("et_guardar_guia",{p_guia:null,p_numero:g.num,p_paqueteria:g.carrier,p_tramo:"Origen EE. UU."},`Envío recibido: guía ${g.carrier} ${g.num}`,sinArchivo);
+      return avanzar(...estatus("En tránsito","Envío recibido"),g?sinArchivo:"No encontré el número de guía: captúralo abajo.");
     }catch(x){error("No se pudo leer: "+(x?.message||x))}
   };
   const drop=$("#drop");
@@ -785,15 +778,15 @@ async function openSol(id){
   $("#tbody").querySelectorAll("[data-elegir]").forEach(b=>b.onclick=()=>{const i=+b.dataset.elegir,l=leidas(),c=l[i],n=parseFloat(c.precio.replace(/,/g,""));
     if(!c.prov)return $("#aerr").textContent="Elige el proveedor de esa cotización.";
     if(!(n>0))return $("#aerr").textContent="Captura el precio.";
-    avanzar({status:"Cotización recibida",cots:l.map((x,k)=>({...x,elegida:k===i})),cot:{precio:c.precio,moneda:c.moneda,entrega:c.entrega||""},proveedor:c.prov},`Precio confirmado: ${c.precio} ${c.moneda} (${c.prov})`)});
-  if($("#manual"))$("#manual").onclick=()=>avanzar({status:"Cotización recibida",cots:[...leidas(),{prov:r.proveedores?.length===1?r.proveedores[0]:"",precio:"",moneda:"USD",t:Date.now()}]},"Cotización capturada a mano");
+    avanzar("et_guardar_cotizacion",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:n,p_moneda:c.moneda,p_entrega:c.entrega||null,p_elegir:true},`Precio confirmado: ${c.precio} ${c.moneda} (${c.prov})`)});
+  if($("#manual"))$("#manual").onclick=()=>avanzar("et_guardar_cotizacion",{p_cotizacion:null,p_proveedor:r.proveedores?.length===1?r.proveedores[0]:null,p_precio:null,p_moneda:"USD"},"Cotización capturada a mano");
   if($("#gadd"))$("#gadd").onclick=()=>{const num=f.gnum.value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
-    avanzar({status:"En tránsito",guias:[...(r.guias||[]),{num,carrier:f.gcar.value,tramo:f.gtramo.value,t:Date.now()}]},`Guía ${f.gcar.value} ${num}`)};
+    avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:f.gcar.value,p_tramo:f.gtramo.value},`Guía ${f.gcar.value} ${num}`)};
   if(pedir){
     const pedido={no:"PED-"+r.folio.slice(4),prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,entrega:elegida.entrega||""};
-    const listo={status:"Pedido enviado",pedido,aprobado:Date.now()};
+    const listo=["et_registrar_pedido",{p_nota:null}];
     $("#pver").onclick=async()=>{try{verTrazo(await makePedido(r,pedido),`ETICOM_Solicitud_de_pedido_${pedido.no}.pdf`,"Solicitud de pedido")}catch(x){$("#aerr").textContent="No se pudo generar: "+(x?.message||x)}};
-    $("#pmano").onclick=()=>{if(confirm(`¿Ya enviaste la solicitud de pedido ${pedido.no} a ${pedido.prov}?`))avanzar(listo,`Pedido ${pedido.no} enviado por fuera a ${pedido.prov}`)};
+    $("#pmano").onclick=()=>{if(confirm(`¿Ya enviaste la solicitud de pedido ${pedido.no} a ${pedido.prov}?`))avanzar(...listo,`Pedido ${pedido.no} enviado por fuera a ${pedido.prov}`)};
     $("#penv").onclick=async e=>{if(!confirm(`Se enviará la solicitud de pedido ${pedido.no} a ${pedido.prov} por ${pedido.precio} ${pedido.moneda}. ¿Enviar?`))return;
       const error=m=>$("#aerr").textContent=m;e.target.disabled=true;error("Enviando pedido…");
       try{
@@ -802,14 +795,14 @@ async function openSol(id){
         e.target.disabled=false;
         if(!x.configurado)return error("No se envió: falta que Sistemas conecte Microsoft 365. Guarda el PDF desde «Ver pedido», mándalo tú y usa «Marcar como enviado».");
         if(!x.enviados.length)return error(x.sinCorreo.length?`No se envió: ${pedido.prov} no tiene correo capturado.`:"Falló el envío del pedido.");
-        avanzar(listo,`Pedido ${pedido.no} enviado a ${pedido.prov}`);
+        avanzar(...listo,`Pedido ${pedido.no} enviado a ${pedido.prov}`);
       }catch(x){e.target.disabled=false;error("No se pudo enviar: "+(x?.message||x))}};
   }
   if($("#sent"))$("#sent").onclick=async()=>{const firma=fir();if(!firma)return;const c=ALLCATS.find(x=>x.id===r.cat);if(!c){$("#aerr").textContent="La lista de la solicitud ya no existe.";return}
     const pv=h=>{if(h==="Medida")return `${r.eje} X ${r.des}`;if(h==="Eje")return r.cavEje;if(/^(Des|Desarrollo)$/.test(h))return r.cavDes;if(/^(Dts|Dientes|TH)$/.test(h))return r.dientes;if(h==="Forma")return r.forma;if(/^(Esquinas|Ángulo)/.test(h))return r.esq;if(h==="Flecha")return r.flecha;
       const mm=r.sistema==="Digital"?"MM":"";if(/^sep eje$/i.test(h)&&r.sepEje!=null)return r.sepEje+mm;if(/^sep desarrollo$/i.test(h)&&r.sep!=null)return mm?r.sep+mm:r.sep.toFixed(3);
       if(/^Cliente$/i.test(h))return r.cliente;if(/^Vendedor$/i.test(h))return r.vendedor;if(isObs(h))return r.folio;return null};
-    pv.folio=r.folio;pv.onSaved=async(cc,no,firma2)=>{const doc={...r,status:"Disponible",recibido:Date.now(),toolRef:key(cc.id,no),toolNo:no,log:logAdd(r,firma2,`Entrada a Eticom: registrada en ${cc.label} No. ${no}`)};await solSave(id,doc,`${r.folio} disponible`,firma2);renderComp()};
+    pv.folio=r.folio;pv.onSaved=async(cc,no)=>{try{await window.eticomSol("et_registrar_entrada",{p_id:r._id,p_version:r._version,p_lista:cc.id,p_numero:String(no)})}catch(e){toast(`${r.folio}: ${e?.message||"no se pudo registrar la entrada"}`)}renderComp()};
     $("#dlgTool").close();await formFor(c,pv);$("#dlgNew").showModal()};
   $("#dlgTool").showModal();
 }
@@ -1005,7 +998,7 @@ async function formFor(c,preset){
     const firma=fm.elements.firma.value.trim();lsSet("firma",firma);
     const doc={cat:c.id,no,created:true,vals,status:fm.elements.status.value,updatedAt:Date.now(),log:[{t:Date.now(),by:me,firma,a:"Alta de herramienta · "+fm.elements.status.value}]};
     if(!await save(key(c.id,no),doc,{firma,a:`Alta del No. ${no}${pi>=0?" ("+vals[c.headers[pi]]+")":""}`}))return;
-    $("#dlgNew").close();if(preset){await preset.onSaved(c,no,firma)}else render();toast(`Registro creado en ${c.label} (No. ${no})`);
+    $("#dlgNew").close();if(preset){await preset.onSaved(c,doc.no,firma)}else render();toast(`Registro creado en ${c.label} (No. ${doc.no})`);
   };
 }
 
