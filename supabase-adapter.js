@@ -260,7 +260,7 @@
       fila.set(clave, { id: r.id, version: r.version });
       suajes[clave] = { cat: r.lista, no: r.numero, status: r.status, deleted: r.eliminado || undefined, log, _version: r.version,
         ...(alta ? { created: true, vals: Object.fromEntries((encabezados[r.lista] || []).map((e, i) => [e, r.valores[i]])) } : {}) };
-      marcar(r.lista, log.at(-1) && { ...log.at(-1), a: `No. ${r.numero}: ${log.at(-1).a}` });
+      marcar(r.lista, log.at(-1) && { ...log.at(-1), a: (encabezados[r.lista]?.[0] === "No." ? "" : `No. ${r.numero}: `) + log.at(-1).a });
     }
     const cilindros = {};
     for (const c of cambios.cilindros) {

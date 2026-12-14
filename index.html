@@ -308,9 +308,10 @@ function renderHoja(){
   if(sinOff>=0&&hojaG!=="Nilpeter MO"){lastHojaH=h.headers.filter((x,i)=>i!==sinOff);lastHoja=lastHoja.map(r=>r.filter((x,i)=>i!==sinOff))}
   else if(sinOff>=0)lastHojaH=h.headers.map(x=>x==="CANTIDAD"?"CANTIDAD FLEXO":x);
   $("#hojaT").textContent=h.titulo;$("#hojaSub").textContent=h.sub;
-  $("#hojaTh").innerHTML="<tr>"+lastHojaH.map(x=>`<th style="cursor:default">${esc(x)}</th>`).join("")+"</tr>";
+  const ini=lastHojaH[0]==="No."?1:0;
+  $("#hojaTh").innerHTML="<tr>"+lastHojaH.slice(ini).map(x=>`<th style="cursor:default">${esc(x)}</th>`).join("")+"</tr>";
   const pags=Math.max(1,Math.ceil(lastHoja.length/PAGE));hojaPage=Math.min(hojaPage,pags-1);
-  $("#hojaTb").innerHTML=lastHoja.slice(hojaPage*PAGE,(hojaPage+1)*PAGE).map(r=>`<tr style="cursor:default">${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${lastHojaH.length}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
+  $("#hojaTb").innerHTML=lastHoja.slice(hojaPage*PAGE,(hojaPage+1)*PAGE).map(r=>`<tr style="cursor:default">${r.slice(ini).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${lastHojaH.length}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
   $("#hojaN").textContent=`${lastHoja.length} registros · página ${hojaPage+1} de ${pags}`;
   document.querySelectorAll("[data-hpg]").forEach(b=>b.disabled=+b.dataset.hpg<0?!hojaPage:hojaPage>=pags-1);
 }
@@ -321,9 +322,9 @@ const loadJs=src=>libs[src]||(libs[src]=new Promise((ok,ko)=>{const sc=document.
 const stamp=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fileSafe=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
 function exportData(kind){
-  if(kind==="hoja"){const h=HOJAS[HOJA_SEC[sec]];return h&&{title:h.titulo,sub:h.sub,headers:lastHojaH,rows:lastHoja,num:new Set(),wide:new Set(["OBSERVACIONES"])}}
+  if(kind==="hoja"){const h=HOJAS[HOJA_SEC[sec]];return h&&{title:h.titulo,sub:h.sub,headers:lastHojaH,rows:lastHojaH[0]==="No."?lastHoja.map((r,i)=>[String(i+1),...r.slice(1)]):lastHoja,num:new Set(),wide:new Set(["OBSERVACIONES"])}}
   if(kind==="suajes"){const c=cur;const filt=[$("#q").value&&`Búsqueda: "${$("#q").value}"`,$("#fs").value&&"Estatus: "+$("#fs").value,$("#ff").value&&"Forma: "+$("#ff").value].filter(Boolean).join(" · ");
-    return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map(t=>[...t.vals,t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
+    return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map((t,i)=>[...(sinNo(c)?[String(i+1),...t.vals.slice(1)]:t.vals),t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
   if(kind==="cil"){const fa=cilG==="fa";return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
     headers:["Cilindro","Dientes","Piezas",...(fa?["Regular","Quick Change"]:[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?[c.q,c.qc]:[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
   if(kind==="comp"){return {title:"Cotizaciones y compras"+(compF?" · "+compF:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
@@ -797,6 +798,7 @@ function calc(){
 }
 /* ---------- Cotizaciones y compras ---------- */
 let SOL={},compF="",lastComp=[];
+const registroEnLista=r=>{const c=ALLCATS.find(x=>x.id===r.cat),h=c&&tools(c).find(x=>x.no===r.toolNo);if(!h)return catLabel(r.cat);if(!sinNo(c))return `${catLabel(r.cat)} No. ${r.toolNo}`;const p=prodIdx(c);return catLabel(r.cat)+(p>=0&&h.vals[p]?` · # ${h.vals[p]}`:"")};
 const PSTAT=[["En cotización","cot"],["Cotización recibida","cotz"],["Pedido enviado","apr"],["Trabajando herramental","rec"],["En tránsito","tra"],["Disponible","reg"],["Cancelación pendiente","can"],["Cancelada","can"]];
 // Nombres que tenían los estatus antes de este flujo
 const ANTES={"Cotizada":"Cotización recibida","Compra aprobada":"Pedido enviado","Recibida":"En tránsito","Registrada en lista":"Disponible"};
@@ -902,7 +904,7 @@ async function openSolNew(base){
     if(digital()){$("#sug").innerHTML="";$("#sughint").textContent="Digital y láser: cilindro de 152 dientes y separaciones fijas de 3 mm. Puedes cambiar las separaciones.";return}
     const o=parecidos(c,eje,des);
     $("#sughint").textContent=!(eje>0&&des>0)?"Captura las medidas para ver el herramental existente en "+c.label+".":o.length?"Herramental existente en "+c.label+" con medida parecida:":"No hay herramental en "+c.label+" con medida parecida (±5 mm).";
-    $("#sug").innerHTML=o.map((x,i)=>`<button type="button" class="${x.dif<0.01?"ok":""}" data-i="${i}">No. ${esc(x.no)} · ${esc(x.medida)} · ${esc(x.cavEje||"–")}×${esc(x.cavDes||"–")} cav · ${esc(x.dientes||"–")} dts${x.prod?" · # "+esc(x.prod):""} · ${esc(x.status)}</button>`).join("");
+    $("#sug").innerHTML=o.map((x,i)=>`<button type="button" class="${x.dif<0.01?"ok":""}" data-i="${i}">${esc(x.medida)} · ${esc(x.cavEje||"–")}×${esc(x.cavDes||"–")} cav · ${esc(x.dientes||"–")} dts${x.prod?" · # "+esc(x.prod):""} · ${esc(x.status)}</button>`).join("");
     $("#sug").querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=o[+b.dataset.i];f.cavEje.value=x.cavEje;f.cavDes.value=x.cavDes;f.dientes.value=x.dientes;upd()})};
   // Cambia el formulario entre flexo (separación calculada) y digital/láser (152 dientes, 3 mm editables)
   const flechas=()=>{const d=digital(),id=f.cat.value,antes=f.flecha.value;
@@ -966,7 +968,7 @@ async function openSolNew(base){
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),...(r.grabado?[["Número grabado en la herramienta",r.grabado]]:[]),["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?`${catLabel(r.cat)} No. ${r.toolNo}`:"—"]];
+  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),...(r.grabado?[["Número grabado en la herramienta",r.grabado]]:[]),["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?registroEnLista(r):"—"]];
   const st=r.status,fabricando=st==="Pedido enviado"||st==="Trabajando herramental",pendiente=st==="Cancelación pendiente",cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
@@ -1001,7 +1003,7 @@ async function openSol(id){
    <form class="form" id="af" autocomplete="off" style="margin-top:14px">
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
-   <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
+   <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a.replace(/^(Entrada a Eticom): (\S+) No\. \S+/,(x,a,lista)=>`${a}: ${catLabel(lista)}`))}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
   $("#tfoot").innerHTML=`${cotizando||fabricando?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">${fabricando?"Cancelar pedido":"Cancelar solicitud"}</button>`:""}${pendiente&&window.eticomPerfil==="administrador"?`<button class="btn s" id="nolib" style="margin-right:auto">No se pudo cancelar</button><button class="btn p" id="lib">Liberar cancelación</button>`:""}${pendiente?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button><button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
@@ -1229,13 +1231,21 @@ const key=(c,no)=>c+"__"+no;
 const numOf=v=>{const m=String(v).match(/[\d.]+/);return m?parseFloat(m[0]):Infinity};
 const prodIdx=c=>c.headers.findIndex(h=>h.trim().startsWith("#"));
 
+// "No." es el consecutivo interno: no se muestra en pantalla; en Excel y PDF se numera según el orden de salida
+const sinNo=c=>c.headers[0]==="No.";
+const refDe=(c,t)=>{if(!sinNo(c))return `No. ${t.no}`;const m=c.headers.indexOf("Medida"),p=prodIdx(c);return [m<0?"":t.vals[m],p<0||!t.vals[p]?"":"# "+t.vals[p]].filter(Boolean).join(" · ")||"Herramienta"};
+// Orden de las listas: la medida al eje y después la del desarrollo; sin medida, al final. Las notas se quedan en su renglón
+function porMedida(c,lista){const m=c.headers.indexOf("Medida");if(m<0)return lista;
+  const clave=t=>{const n=(String(t.vals[m]).match(/\d+(?:\.\d+)?/g)||[]).map(Number);return [n[0]??Infinity,n[1]??Infinity]};
+  const orden=lista.filter(t=>!t.note).map(t=>[clave(t),t]).sort((a,b)=>(a[0][0]>b[0][0])-(a[0][0]<b[0][0])||(a[0][1]>b[0][1])-(a[0][1]<b[0][1])).map(x=>x[1]);
+  lista.forEach((t,i)=>{if(t.note)orden.splice(i,0,t)});return orden}
 function tools(c){
   const base=c.rows.map(r=>{const o=overrides[key(c.id,r[0])];const vals=o&&o.vals?c.headers.map(h=>o.vals[h]??""):r;
     const note=!r.slice(2).some(x=>x)&&String(r[1]).length>25;
     return {no:r[0],vals,note,status:stOf(o?.status),o,created:false,del:!!o?.deleted}}).filter(t=>!t.del);
   const have=new Set(c.rows.map(r=>r[0]));
   Object.values(overrides).filter(o=>o.cat===c.id&&o.created&&!o.deleted&&!have.has(o.no)).forEach(o=>base.push({no:o.no,vals:c.headers.map(h=>o.vals?.[h]??""),note:false,status:stOf(o.status),o,created:true}));
-  return base;
+  return porMedida(c,base);
 }
 function nextNo(c){return Math.max(0,...c.rows.map(r=>parseInt(r[0])||0),...Object.values(overrides).filter(o=>o.cat===c.id).map(o=>parseInt(o.no)||0))+1}
 function nextProd(c,pre){const i=prodIdx(c);let mx=0;const re=new RegExp("^(\\d+)\\s*-?\\s*"+pre+"$","i");
@@ -1271,7 +1281,7 @@ function render(){
   $("#ctitle").innerHTML=`${esc(cur.label)}<small>Última actualización: ${m?`${esc(fdate(m.t))} · ${esc(m.firma||"Sin firma")}`:`${esc(START.toLocaleDateString("es-MX",{day:"numeric",month:"short",year:"numeric"}))} · Arranque del sistema`}</small>`;
   $("#ctitle").title=m?m.a:"Lista inicial cargada desde Excel";
   const q=$("#q").value.trim().toLowerCase(),fs=$("#fs").value,ff=$("#ff").value,fi=cur.headers.indexOf("Forma"),pi=prodIdx(cur),dp=dups(cur);
-  let list=tools(cur).filter(t=>(!q||t.vals.join(" ").toLowerCase().includes(q))&&(!fs||(!t.note&&t.status===fs))&&(!ff||fi<0||(!t.note&&String(t.vals[fi]).trim().toUpperCase()===ff)));
+  let list=tools(cur).filter(t=>(!q||t.vals.slice(sinNo(cur)?1:0).join(" ").toLowerCase().includes(q))&&(!fs||(!t.note&&t.status===fs))&&(!ff||fi<0||(!t.note&&String(t.vals[fi]).trim().toUpperCase()===ff)));
   if(sortK!==null){list=[...list].sort((a,b)=>{
     if(sortK==="st")return a.status.localeCompare(b.status)*sortD;
     const x=a.vals[sortK],y=b.vals[sortK],nx=numOf(x),ny=numOf(y);
@@ -1279,13 +1289,14 @@ function render(){
   lastList=list.filter(t=>!t.note);
   const pages=Math.max(1,Math.ceil(list.length/PAGE));page=Math.min(page,pages-1);
   const NUM=new Set(["NO. DE PLACA","No. DE PLACA","No.","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]);
-  $("#th").innerHTML="<tr>"+cur.headers.map((h,i)=>`<th data-s="${i}" class="${sortK===i?(sortD>0?"asc":"desc"):""}" title="${esc(HELP[h]||h)}">${esc(h)}</th>`).join("")+`<th data-s="st" class="${sortK==="st"?(sortD>0?"asc":"desc"):""}">Estatus</th></tr>`;
+  const ini=sinNo(cur)?1:0;
+  $("#th").innerHTML="<tr>"+cur.headers.map((h,i)=>i<ini?"":`<th data-s="${i}" class="${sortK===i?(sortD>0?"asc":"desc"):""}" title="${esc(HELP[h]||h)}">${esc(h)}</th>`).join("")+`<th data-s="st" class="${sortK==="st"?(sortD>0?"asc":"desc"):""}">Estatus</th></tr>`;
   $("#tb").innerHTML=list.slice(page*PAGE,(page+1)*PAGE).map(t=>t.note
-    ?`<tr class="note"><td class="n">${esc(t.no)}</td><td colspan="${cur.headers.length}">⚠ ${esc(t.vals[1])}</td></tr>`
-    :`<tr data-k="${esc(t.no)}">`+t.vals.map((v,i)=>{const h=cur.headers[i];const c=h==="Medida"?"m":isObs(h)||h==="PRODUCTO"?"obs":NUM.has(h)?"n":/^(HOT STAMPING|EMBOSS|DEBOSS|HÍBRIDA)$/.test(h)?"x":"";
+    ?`<tr class="note">${ini?"":`<td class="n">${esc(t.no)}</td>`}<td colspan="${cur.headers.length}">⚠ ${esc(t.vals[1])}</td></tr>`
+    :`<tr data-k="${esc(t.no)}">`+t.vals.map((v,i)=>{if(i<ini)return "";const h=cur.headers[i];const c=h==="Medida"?"m":isObs(h)||h==="PRODUCTO"?"obs":NUM.has(h)?"n":/^(HOT STAMPING|EMBOSS|DEBOSS|HÍBRIDA)$/.test(h)?"x":"";
       const d=i===pi&&dp[String(v).trim().toUpperCase()]>1?` <span class="dup" title="Número repetido en esta categoría">⚑</span>`:"";
-      const nw=i===0&&t.created?`<span class="new">NUEVO</span>`:"";return `<td class="${c}">${esc(v)}${nw}${d}</td>`}).join("")+`<td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td></tr>`).join("")
-    ||`<tr><td colspan="${cur.headers.length+1}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados con estos filtros.</td></tr>`;
+      return `<td class="${c}">${esc(v)}${d}</td>`}).join("")+`<td><span class="pill ${cls(t.status)}">${esc(t.status)}</span></td></tr>`).join("")
+    ||`<tr><td colspan="${cur.headers.length+1-ini}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados con estos filtros.</td></tr>`;
   $("#pager").innerHTML=`<span>${list.length.toLocaleString("es-MX")} registros · página ${page+1} de ${pages}</span><button class="btn s" id="pv" ${page?"":"disabled"}>Anterior</button><button class="btn s" id="nx" ${page<pages-1?"":"disabled"}>Siguiente</button>`;
 }
 function setCat(id){cur=CATS.find(c=>c.id===id)||CATS[0];sortK=null;page=0;$("#q").value="";filters();render();if(location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id)}
@@ -1326,19 +1337,19 @@ async function formFor(c){
     const pv=pi>=0?vals[c.headers[pi]].toUpperCase():"";if(pv&&dups(c)[pv]){$("#nerr").textContent=`El número ${pv} ya existe en ${c.label}. Usa otro.`;return}
     const firma=fm.elements.firma.value.trim();lsSet("firma",firma);
     const doc={cat:c.id,no,created:true,vals,status:fm.elements.status.value,updatedAt:Date.now(),log:[{t:Date.now(),by:me,firma,a:"Alta de herramienta · "+fm.elements.status.value}]};
-    if(!await save(key(c.id,no),doc,{firma,a:`Alta del No. ${no}${pi>=0?" ("+vals[c.headers[pi]]+")":""}`}))return;
-    $("#dlgNew").close();render();toast(`Registro creado en ${c.label} (No. ${doc.no})`);
+    if(!await save(key(c.id,no),doc,{firma,a:`Alta de ${refDe(c,{no,vals:c.headers.map(h=>vals[h]??"")})}`}))return;
+    $("#dlgNew").close();render();toast(`Registro creado en ${c.label}`);
   };
 }
 
 /* ---------- Ficha y estatus ---------- */
 async function openTool(no){
   const t=tools(cur).find(x=>x.no===no);if(!t)return;const c=cur;
-  $("#th3").textContent=`${c.label} · No. ${t.no}`;
+  $("#th3").textContent=`${c.label} · ${refDe(c,t)}`;
   const log=(t.o?.log||[]).slice().reverse();
   const ids=[...new Set(log.map(l=>l.by).filter(Boolean))];
   if(user&&ids.length){try{const ps=await user.profiles(ids);ids.forEach(i=>names[i]=ps[i]?.name||"")}catch(e){}}
-  $("#tbody").innerHTML=`<div class="kv">${c.headers.map((h,i)=>`<div><small>${esc(HELP[h]?h+" · "+HELP[h]:h)}</small><b>${esc(t.vals[i]||"—")}</b></div>`).join("")}<div><small>Planta</small><b>${esc(c.plant||"Por confirmar")}</b></div></div>
+  $("#tbody").innerHTML=`<div class="kv">${c.headers.map((h,i)=>i===0&&sinNo(c)?"":`<div><small>${esc(HELP[h]?h+" · "+HELP[h]:h)}</small><b>${esc(t.vals[i]||"—")}</b></div>`).join("")}<div><small>Planta</small><b>${esc(c.plant||"Por confirmar")}</b></div></div>
    <form class="form" id="sform"><label>Estatus<select name="st">${STATUSES.map(s=>`<option ${s===t.status?"selected":""}>${s}</option>`).join("")}</select></label>
    <label class="w">Comentario del cambio <span class="hint">(quién lo tiene, por qué, a dónde va)</span><input name="nt" placeholder="Ej. Se envía a afilar con proveedor"></label>${firmaField(await myName())}</form>
    <div id="delbox" hidden class="notice" style="border-color:var(--err);margin-bottom:12px"><b>¿Eliminar este suaje de la lista?</b> Quedará registrado en el historial con tu firma. Escribe el motivo en "Comentario del cambio" y confirma.<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn s" id="delno">No, conservar</button><button class="btn" id="delyes" style="background:var(--err);color:#fff">Sí, eliminar</button></div></div>
@@ -1350,16 +1361,16 @@ async function openTool(no){
     if(!nt||!firma){$("#serr").textContent="Para eliminar escribe el motivo y tu firma.";return}
     lsSet("firma",firma);const prev=t.o||{cat:c.id,no:t.no};
     const doc={...prev,cat:c.id,no:t.no,deleted:true,updatedAt:Date.now(),log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a:"Eliminado de la lista",n:nt}].slice(-30)};
-    if(!await save(key(c.id,t.no),doc,{firma,a:`Eliminó el No. ${t.no}: ${nt}`}))return;
-    $("#dlgTool").close();render();toast(`No. ${t.no} eliminado`)};
+    if(!await save(key(c.id,t.no),doc,{firma,a:`Eliminó ${refDe(c,t)}: ${nt}`}))return;
+    $("#dlgTool").close();render();toast(`${refDe(c,t)}: eliminado`)};
   $("#sst").onclick=async()=>{
     const fm=$("#sform"),st=fm.elements.st.value,nt=fm.elements.nt.value.trim(),firma=fm.elements.firma.value.trim();
     if(!fm.reportValidity())return;lsSet("firma",firma);
     if(st===t.status&&!nt){$("#serr").textContent="Cambia el estatus o escribe un comentario.";return}
     const prev=t.o||{cat:c.id,no:t.no};
     const doc={...prev,cat:c.id,no:t.no,status:st,updatedAt:Date.now(),log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a:t.status===st?"Comentario":`${t.status} → ${st}`,n:nt}].slice(-30)};
-    if(!await save(key(c.id,t.no),doc,{firma,a:`No. ${t.no}: ${t.status===st?"comentario":t.status+" → "+st}`}))return;
-    $("#dlgTool").close();render();toast(`No. ${t.no}: ${st}`);
+    if(!await save(key(c.id,t.no),doc,{firma,a:`${refDe(c,t)}: ${t.status===st?"comentario":t.status+" → "+st}`}))return;
+    $("#dlgTool").close();render();toast(`${refDe(c,t)}: ${st}`);
   };
   $("#dlgTool").showModal();
 }
