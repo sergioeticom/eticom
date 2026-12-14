@@ -601,7 +601,7 @@ async function makeCorreos(r,diseno){
   const trazable=TRAZABLES.includes(r.forma);let falla="";
   const t=trazable?datosTrazo(r,m=>falla=m):null;
   if(trazable&&!t)throw new Error(falla);
-  if(!trazable&&!diseno)throw new Error(`La forma ${r.forma} no se puede dibujar aquí: adjunta el PDF del diseño para poder emitir el correo.`);
+  if(!trazable&&!diseno)throw new Error(`La forma ${r.forma} no se puede dibujar aquí: y esta solicitud no tiene trazo guardado: cancélala y captúrala de nuevo adjuntando el PDF.`);
   const b64=async b=>(await aBase64(b)).replace(/.{76}/g,"$&\r\n");
   const texto=s=>b64(new Blob([s])),palabra=async s=>`=?UTF-8?B?${await aBase64(new Blob([s]))}?=`;
   const medida=`${+r.eje}x${+r.des}`;
@@ -639,12 +639,22 @@ async function makeConfirmacion(r,p){
   if(!p.numero)throw new Error("Captura el número de cotización del proveedor: va en la confirmación.");
   let falla="",trazo;
   if(TRAZABLES.includes(r.forma)){const d=datosTrazo(r,m=>falla=m);if(!d)throw new Error(falla);trazo=await makeTrazo(d)}
-  else{trazo=await leerTrazo(r.folio);if(!trazo)throw new Error("Adjunta el trazo de suaje en PDF para mandarlo con la confirmación.")}
+  else{trazo=await leerTrazo(r.folio);if(!trazo)throw new Error("Esta solicitud no tiene trazo guardado: cancélala y captúrala de nuevo adjuntando el PDF.")}
   const fecha=new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
   const tabla=[["Número de solicitud ETICOM",r.folio],["Número de cotización",p.numero],["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Precio cotizado",`${p.precio} ${p.moneda}`],["Entrega esperada",fecha]];
   const td="border:1px solid #d0d3dc;padding:4px 12px";
   const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}. Adjunto el trazo de suaje.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
   return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,[[`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`,trazo]],"Pedido");
+}
+// Aviso de cancelación: a los mismos destinatarios que recibieron la solicitud (o el pedido), con todo lo que se cancela
+async function makeCancelacion(r){
+  const elegida=(r.cots||[]).find(c=>c.elegida),provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
+  const tabla=[["Número de solicitud ETICOM",r.folio],...(elegida?.numero?[["Número de cotización",elegida.numero]]:[]),["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Acabado",r.acabado],["Tipo de aplicación",r.aplicacion],["Tipo de suaje",r.tipoSuaje],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Separación al eje",r.sepEje!=null?`${r.sepEje} mm`:""],["Separación al desarrollo",r.sep!=null?`${r.sep} mm`:""],["Sistema",r.sistema]].filter(x=>x[1]!==""&&x[1]!=null);
+  const td="border:1px solid #d0d3dc;padding:4px 12px";
+  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Les informamos que <b>se cancela</b> la siguiente solicitud${elegida?" y su pedido":""}. Favor de no proceder con ella. En caso de haber alguna modificación, se la reenviaremos.</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Favor de confirmar de enterados. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  const salida=[];
+  for(const prov of provs)salida.push(await borradorEml(r,prov,`CANCELACIÓN DE SOLICITUD ${+r.eje}X${+r.des} MM ${r.forma}${elegida?.numero?` · COTIZACIÓN #${elegida.numero}`:""} · ${r.folio}`,html,[],"Cancelacion"));
+  return salida;
 }
 // Entrega esperada: 8 días a partir de que se confirma el pedido
 const entregaEsperada=()=>{const d=new Date();d.setDate(d.getDate()+8);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-")};
@@ -922,7 +932,7 @@ async function openSolNew(){
     let folio;
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
-    if(trazo){DISENOS[folio]=trazo;try{await guardarTrazo(folio,trazo)}catch(x){toast("La solicitud se registró, pero el trazo no se guardó: adjúntalo en la solicitud.")}}
+    if(trazo){DISENOS[folio]=trazo;try{await guardarTrazo(folio,trazo)}catch(x){toast("La solicitud se registró, pero el trazo no se guardó: cancélala y captúrala de nuevo.")}}
     $("#dlgNew").close();compF="";renderComp();toast(`${folio} registrada`)};
   $("#dlgNew").showModal();
 }
@@ -954,8 +964,8 @@ async function openSol(id){
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Pedimos</th><th>Cotizan</th><th></th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td><td><span class="gap ${x.ok?"ok":x.ok===false?"mid":"out"}">${x.ok?"Coincide":x.ok===false?"Distinto":"Revisar"}</span></td></tr>`).join("")}</tbody></table>`:""}
-   ${["En cotización","Cotización recibida","Pedido enviado"].includes(st)&&!TRAZABLES.includes(r.forma)?`<div style="margin:6px 0 12px"><b style="font-size:13px">Trazo de suaje (PDF, va en los correos)</b><br><input type="file" id="diseno" accept=".pdf,application/pdf"> <span id="disnom" style="font-size:13px">${DISENOS[id]?"✓ Guardado: "+esc(DISENOS[id].name):""}</span></div>`:""}
-   ${st==="Pedido enviado"&&elegida?`<div class="form" style="margin-bottom:10px"><label>No. de cotización del proveedor<input id="numcot" value="${esc(elegida.numero||"")}"></label></div>`:""}`;
+   ${!TRAZABLES.includes(r.forma)?`<p style="margin:6px 0 12px;font-size:13px"><b>Trazo de suaje:</b> <span id="disnom">Buscando…</span></p>`:""}
+   ${st==="Pedido enviado"&&elegida&&!elegida.numero?`<div class="form" style="margin-bottom:10px"><label>No. de cotización del proveedor<input id="numcot" value="${esc(elegida.numero||"")}"></label></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
    ${r.notas?`<p style="color:var(--muted)">${esc(r.notas)}</p>`:""}
@@ -964,7 +974,7 @@ async function openSol(id){
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a)}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
+  $("#tfoot").innerHTML=`${abierto(r)?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">Cancelar solicitud</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">Preparar correo</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada a Eticom</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
@@ -979,14 +989,19 @@ async function openSol(id){
   const estatus=(status,a)=>["et_cambiar_estatus",{p_status:status,p_accion:a,p_nota:f.cm.value.trim()||null},a];
   $("#tbody").querySelectorAll("[data-gest]").forEach(b=>b.onclick=async e=>{e.preventDefault();const i=+b.dataset.gest;const est=f.cm.value.trim();if(!est){$("#aerr").textContent="Escribe el estado de la guía en Comentario (ej. En aduana, Entregada).";return}
     await commit("et_guardar_guia",{p_guia:r.guias[i].id,p_estado:est},`Guía ${r.guias[i].num}: ${est}`)});
-  if($("#scan"))$("#scan").onclick=()=>{if(!f.cm.value.trim()){$("#aerr").textContent="Escribe el motivo de la cancelación en Comentario.";return}commit(...estatus("Cancelada","Cancelada"))};
+  const bajarCancelacion=async lista=>{const dl=await window.claude.use("downloads");for(const c of lista)await dl.save({filename:c.nombre,data:c.data})};
+  const avisoCancelacion="Correo de cancelación descargado: ábrelo para revisarlo y enviarlo en Outlook.";
+  if($("#scan"))$("#scan").onclick=async e=>{
+    if(!confirm(`¿Cancelar la solicitud ${r.folio}? Se descargará el correo para avisar al proveedor.`))return;
+    const boton=e.target;boton.disabled=true;
+    try{const correos=await makeCancelacion(r);
+      if(!await commit("et_cambiar_estatus",{p_status:"Cancelada",p_accion:"Cancelada",p_nota:f.cm.value.trim()||"Sin motivo específico"},"Cancelada")){boton.disabled=false;return}
+      await bajarCancelacion(correos);await openSol(id);if(correos.length)$("#aerr").textContent=avisoCancelacion}
+    catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo cancelar: "+(x?.message||x)}};
+  if($("#ccan"))$("#ccan").onclick=async()=>{try{await bajarCancelacion(await makeCancelacion(r));$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
-  if($("#diseno")){
-    leerTrazo(r.folio).then(a=>{if(a&&$("#disnom"))$("#disnom").textContent="✓ Guardado: "+a.name}).catch(()=>{});
-    $("#diseno").onchange=async e=>{const a=e.target.files[0];if(!a)return;if(!/\.pdf$/i.test(a.name)){e.target.value="";return $("#aerr").textContent="El trazo debe ser un PDF."}
-      $("#disnom").textContent="Guardando…";try{await guardarTrazo(r.folio,a);$("#disnom").textContent="✓ Guardado: "+a.name;$("#aerr").textContent=""}catch(x){$("#disnom").textContent="";$("#aerr").textContent="No se pudo guardar el trazo: "+(x?.message||x)}};
-  }
+  if($("#disnom"))leerTrazo(r.folio).then(a=>{if($("#disnom"))$("#disnom").textContent=a?"✓ "+a.name:"Esta solicitud no tiene trazo guardado."}).catch(()=>{});
   if($("#smail"))$("#smail").onclick=async e=>{e.target.disabled=true;$("#aerr").textContent="Preparando correo…";
     try{const dl=await window.claude.use("downloads"),l=await makeCorreos(r,TRAZABLES.includes(r.forma)?null:await leerTrazo(r.folio));for(const c of l)await dl.save({filename:c.nombre,data:c.data});
       const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}

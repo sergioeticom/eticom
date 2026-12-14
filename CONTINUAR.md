@@ -54,3 +54,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Ficha: tres casillas de arrastre (Cotización, Confirmación, Guía). Se sustituye mientras la etapa no avance; las anteriores quedan bloqueadas; la guía también se captura a mano (sql/13).
 - Una sola cotización por solicitud; número de cotización obligatorio; la confirmación adjunta el trazo (se guarda en et_trazos, sql/14).
 - Pruebas: localStorage «correoPruebas» en el navegador dirige todos los borradores solo a ese correo. Los correos de proveedor los captura Sergio en Catálogos.
+- En la ficha ya no se adjuntan trazos (solo al capturar). Cancelar solicitud no pide motivo y descarga el aviso de cancelación por proveedor.
