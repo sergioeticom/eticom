@@ -563,7 +563,7 @@ async function makeSolicitudPdf(r){
   const logo=await logoPdf(),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"mm",format:"letter",compress:true}),W=doc.internal.pageSize.getWidth(),M=14;
   const lp=doc.getImageProperties(logo);doc.addImage(logo,"JPEG",M,8,62,62*lp.height/lp.width,"logo","FAST");
   doc.setTextColor(26,29,38);doc.setFont("helvetica","bold");doc.setFontSize(13);
-  doc.text("SOLICITUD DE COTIZACIÓN",W-M,12,{align:"right"});doc.text("PARA SUAJE"+(r.sistema==="Digital"?" OMEGA":""),W-M,18,{align:"right"});
+  doc.text("SOLICITUD DE COTIZACIÓN",W-M,12,{align:"right"});doc.text("PARA SUAJE "+(r.sistema==="Digital"?"DIGITAL":"FLEXOGRÁFICO"),W-M,18,{align:"right"});
   doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(68,72,81);
   doc.text("Número de solicitud ETICOM: "+r.folio,W-M,24,{align:"right"});
   doc.text("Fecha: "+new Date().toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}),W-M,28.5,{align:"right"});
