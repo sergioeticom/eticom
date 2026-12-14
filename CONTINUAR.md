@@ -20,7 +20,7 @@ Fase de correcciones. Hecho: catálogos (proveedores, vendedores, materiales, in
 - La página de esta rama ya lee y guarda en `et_`.
 - Suajes en `et_suajes` y placas en `et_placas`, una columna por dato (`sql/07`). `et_renglones` solo se usa para los inventarios (hojas).
 - Regla del usuario: ningún dato agrupado en un solo campo (ni jsonb ni arreglos). `sql/08` lo corrige: inventarios en tablas propias, correos, surte, archivos, columnas de lista y auditoría en tablas hijas, y la medida separada. `et_renglones` ya no se usa.
-- Falta autorización del usuario para quitar lo anterior que quedó sin uso: tabla `et_renglones`; `correos` (vendedores, proveedores, destinatarios), `surte`, `archivos`, `encabezados`, `detalle`, `correo_a`, `trazo`, `medida` (suajes).
+- Lo anterior que quedó sin uso (`et_renglones` y las columnas agrupadas) se borró con autorización del usuario (`sql/09`).
 - Falta: probarla con el usuario; Edge Functions (adjuntos, correos guardados y envío) al final.
 - Antes de publicar: volver a copiar lo capturado en las tablas anteriores (solicitudes, catálogos y cambios de listas), limpiar los registros de prueba en `et_` con autorización del usuario y ajustar el folio.
 
