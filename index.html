@@ -334,14 +334,14 @@ function exportData(kind){
   if(kind==="hoja"){const h=HOJAS[HOJA_SEC[sec]];return h&&{title:h.titulo,sub:h.sub,headers:lastHojaH,rows:lastHojaH[0]==="No."?lastHoja.map((r,i)=>[String(i+1),...r.slice(1)]):lastHoja,num:new Set(),wide:new Set(["OBSERVACIONES"])}}
   if(kind==="suajes"){const c=cur;const filt=[$("#q").value&&`Búsqueda: "${$("#q").value}"`,$("#fs").value&&"Estatus: "+$("#fs").value,$("#ff").value&&"Forma: "+$("#ff").value].filter(Boolean).join(" · ");
     return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map((t,i)=>[...(sinNo(c)?[String(i+1),...t.vals.slice(1)]:t.vals),t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
-  if(kind==="cil"){const fa=cilG==="fa";return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
+  if(kind==="cil"){const fa=QCG(cilG);return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
     headers:["Cilindro","Dientes","Piezas",...(fa?["Regular","Quick Change"]:[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?[c.q,c.qc]:[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
   if(kind==="comp"){return {title:"Cotizaciones y compras"+(compT?" · "+TIPOS.find(x=>x[0]===compT)[1]:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
     rows:lastComp.map(r=>[r.folio,new Date(r.created).toLocaleDateString("es-MX"),catLabel(r.cat),`${r.eje} X ${r.des}`,r.cavEje||"",r.cavDes||"",r.dientes||"",r.sep??"",r.nivel||"",r.material||"",r.cliente||"",r.vendedor||"",r.proveedor||"",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"",r.pedido?.no||r.oc||"",(r.guias||[]).map(g=>`${g.carrier} ${g.num}${g.estado?" ("+g.estado+")":""}`).join(" · "),r.status,r.log?.at(-1)?.firma||"",prometido(r),alertas(r).map(a=>a[1]).join(" · ")]),
     num:new Set(["Cav. eje","Cav. desarrollo","Dientes","Separación (mm)"]),wide:new Set(["Cliente","Guías"])}}
   if(kind==="calc"){if(!lastCalc||!lastCalc.opts.length)return null;const L=lastCalc;
     return {title:"Calculadora de distorsión · Suajes de flexografía",sub:`Suaje ${L.x>0?L.x+" × ":""}${L.y} mm · estándar de separación 3 a 4.7 mm`,headers:["Cavidades al desarrollo","Dientes","Separación (mm)","¿Tengo el cilindro?"],
-      rows:L.opts.map(o=>[o.n,o.t,+o.gap.toFixed(2),o.have.length?"Sí · "+o.have.map(h=>`${CIL_GRUPOS[h.g]} (${h.g==="fa"?`${h.q} regular, ${h.qc} Quick Change`:h.q+" pz"})`).join(" · "):"No"]),num:new Set(["Cavidades al desarrollo","Dientes","Separación (mm)"]),wide:new Set(["¿Tengo el cilindro?"]),sc:L.opts.map(L.sc)}}
+      rows:L.opts.map(o=>[o.n,o.t,+o.gap.toFixed(2),o.have.length?"Sí · "+o.have.map(h=>`${CIL_GRUPOS[h.g]} (${QCG(h.g)?`${h.q} regular, ${h.qc} Quick Change`:h.q+" pz"})`).join(" · "):"No"]),num:new Set(["Cavidades al desarrollo","Dientes","Separación (mm)"]),wide:new Set(["¿Tengo el cilindro?"]),sc:L.opts.map(L.sc)}}
 }
 async function doExport(id){
   const [kind,fmt]=id.split("-");const d=exportData(kind);
@@ -833,7 +833,7 @@ async function makePdf(d){
   return doc.output("blob");
 }
 /* Cilindros magnéticos (de la hoja CILINDROS MAGNETICOS, 11 dic 2026). [grupo, dientes, piezas, nota] */
-const CIL_GRUPOS={"mx10":"México 10\"","mx11":"México 11\"","fa":"FA10 / FA6","mo":"MO","mty":"Monterrey"};window.eticomGrupos=CIL_GRUPOS;
+const QCG=g=>g==="fa"||g==="fa10";const CIL_GRUPOS={"mx10":"México 10\"","mx11":"México 11\"","fa":"FA6","fa10":"FA10","mo":"MO","mty":"Monterrey"};window.eticomGrupos=CIL_GRUPOS;
 const CIL=[]; // se llena desde Supabase después de iniciar sesión
 const PITCH=3.175;
 const nv=id=>parseFloat(String($(id).value).replace(",","."));
@@ -852,7 +852,7 @@ function calc(){
   const std=opts.filter(o=>sc(o)===0),stdOwn=std.filter(o=>o.have.length);
   const best=stdOwn[0]||opts.find(o=>o.have.length);
   const f=v=>v.toFixed(2);
-  const haveTxt=o=>o.have.length?`<span class="gap ok">Sí</span> ${o.have.map(h=>`${esc(CIL_GRUPOS[h.g])} (${h.g==="fa"?`${h.q} regular, ${h.qc} Quick Change`:h.q+" pz"}${h.nt?", "+esc(h.nt):""})`).join(" · ")}`:`<span class="gap out">No</span>`;
+  const haveTxt=o=>o.have.length?`<span class="gap ok">Sí</span> ${o.have.map(h=>`${esc(CIL_GRUPOS[h.g])} (${QCG(h.g)?`${h.q} regular, ${h.qc} Quick Change`:h.q+" pz"}${h.nt?", "+esc(h.nt):""})`).join(" · ")}`:`<span class="gap out">No</span>`;
   $("#cres").innerHTML=(best?`<div class="best"><small>Mejor opción con cilindro disponible</small><b>${best.n} cavidades al desarrollo · ${best.t} dientes</b><span>Separación ${f(best.gap)} mm · ${best.have.map(h=>esc(CIL_GRUPOS[h.g])).join(", ")}</span></div>`:`<p class="notice">No tienes cilindro magnético que dé una separación entre ${mn} y ${mx} mm para esta medida. Abajo ves los dientes que necesitarías.</p>`)+
    `<div class="csum"><div class="g"><b>${stdOwn.length}</b><small>En estándar y con cilindro</small></div><div class="o"><b>${std.length}</b><small>En estándar (3 a 4.7 mm), con o sin cilindro</small></div><div><b>${opts.length}</b><small>Opciones en la lista</small></div></div>`+
    (opts.length?`<div class="scroll"><table class="rtab"><thead><tr><th class="c">Cavidades al desarrollo</th><th class="c">Dientes</th><th class="c">Separación (mm)</th><th>¿Tengo el cilindro?</th></tr></thead><tbody>${opts.slice(0,400).map(o=>`<tr style="cursor:default"><td class="c"><b>${o.n}</b></td><td class="c"><b>${o.t}</b></td><td class="c"><span class="gap ${["ok","mid","out"][sc(o)]}">${f(o.gap)}</span></td><td>${haveTxt(o)}</td></tr>`).join("")}</tbody></table></div>`:"");
@@ -1230,7 +1230,7 @@ function renderCil(){
   $("#cilTabs").innerHTML=[["","Todos"],...Object.entries(CIL_GRUPOS)].map(([k,l])=>`<button class="tab" data-cg="${k}" aria-selected="${k===cilG}">${esc(l)}</button>`).join("");
   const q=$("#cilQ").value.trim();
   const list=all.filter(c=>(!cilG||c.g===cilG)&&(!q||String(c.t).startsWith(q)));
-  const fa=cilG==="fa";lastCil=list;
+  const fa=QCG(cilG);lastCil=list;
   const pags=Math.max(1,Math.ceil(list.length/PAGE));cilPage=Math.min(cilPage,pags-1);
   $("#cilPager").innerHTML=`<span>${list.length} registros · página ${cilPage+1} de ${pags}</span><button class="btn s" data-cpg="-1" ${cilPage?"":"disabled"}>Anterior</button><button class="btn s" data-cpg="1" ${cilPage<pags-1?"":"disabled"}>Siguiente</button>`;
   $("#cilTh").innerHTML=`<tr><th>Cilindro</th><th class="c">Dientes</th><th class="c">Piezas</th>${fa?`<th class="c">Regular</th><th class="c">Quick Change</th>`:""}<th>Notas</th></tr>`;
@@ -1249,7 +1249,7 @@ async function openCil(id){
   const log=(c?.o?.log||[]).slice().reverse();
   $(B).innerHTML=`<form class="form" id="cilF" autocomplete="off">
    ${c?"":`<label>Cilindro<select name="g" required>${Object.entries(CIL_GRUPOS).map(([k,l])=>`<option value="${k}" ${k===cilG?"selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Dientes<input name="t" inputmode="numeric" required></label>`}
-   <label><span id="qlab">${c&&c.g==="fa"?"Piezas Regular":"Piezas"}</span><input name="q" inputmode="numeric" required value="${c?esc(c.q):"1"}"></label>${!c||c.g==="fa"?`<label id="qcl" ${!c&&cilG!=="fa"?"hidden":""}>Piezas Quick Change<input name="qc" inputmode="numeric" value="${c?esc(c.qc):"0"}"></label>`:""}
+   <label><span id="qlab">${c&&QCG(c.g)?"Piezas Regular":"Piezas"}</span><input name="q" inputmode="numeric" required value="${c?esc(c.q):"1"}"></label>${!c||QCG(c.g)?`<label id="qcl" ${!c&&!QCG(cilG)?"hidden":""}>Piezas Quick Change<input name="qc" inputmode="numeric" value="${c?esc(c.qc):"0"}"></label>`:""}
    <label class="w">Notas <span class="hint">(ej. 1 dañado)</span><input name="nt" value="${c?esc(c.nt):""}"></label>
    ${c?`<label class="w">Comentario del cambio<input name="cm" placeholder="Ej. Llegó cilindro nuevo"></label>`:""}
    ${firmaField(fm0)}</form><p class="err" id="cerr"></p>
@@ -1257,18 +1257,18 @@ async function openCil(id){
   $(F).innerHTML=`${c&&puedeBorrar()?`<button class="btn s" id="cdel" style="margin-right:auto;color:var(--err)">Eliminar</button>`:""}<button class="btn s" data-close>Cancelar</button><button class="btn p" id="csave">Guardar</button>`;
   const go=async()=>{const f=$("#cilF");if(!f.reportValidity())return;const firma=f.elements.firma.value.trim();lsSet("firma",firma);
     const q=parseInt(f.elements.q.value);if(isNaN(q)||q<0){$("#cerr").textContent="Piezas debe ser un número.";return}
-    const gsel=c?c.g:f.elements.g.value;const qc=gsel==="fa"&&f.elements.qc?parseInt(f.elements.qc.value)||0:0;
+    const gsel=c?c.g:f.elements.g.value;const qc=QCG(gsel)&&f.elements.qc?parseInt(f.elements.qc.value)||0:0;
     if(c){const cm=f.elements.cm.value.trim();
-      const prev=c.o||{g:c.g,t:c.t};const a=c.g==="fa"?`Regular ${c.q} → ${q}, Quick Change ${c.qc} → ${qc}`:`Piezas ${c.q} → ${q}`;
+      const prev=c.o||{g:c.g,t:c.t};const a=QCG(c.g)?`Regular ${c.q} → ${q}, Quick Change ${c.qc} → ${qc}`:`Piezas ${c.q} → ${q}`;
       const doc={...prev,g:c.g,t:c.t,q,qc,nt:f.elements.nt.value.trim(),log:[...(prev.log||[]),{t:Date.now(),by:me,firma,a,n:cm}].slice(-30)};
       delete doc.deleted;
       if(!await cilSave(c.id,doc,`${CIL_GRUPOS[c.g]} ${c.t} dientes: ${a}`,firma))return;
     }else{const g=f.elements.g.value,t=parseInt(f.elements.t.value);if(!(t>0)){$("#cerr").textContent="Dientes debe ser un número.";return}
       const id=cid(g,t);if(cyl().some(x=>x.id===id)){$("#cerr").textContent=`Ya existe ${CIL_GRUPOS[g]} de ${t} dientes. Ábrelo y cambia sus piezas.`;return}
-      const doc={g,t,q,qc,nt:f.elements.nt.value.trim(),created:true,log:[{t:Date.now(),by:me,firma,a:g==="fa"?`Alta con ${q} regular y ${qc} Quick Change`:`Alta con ${q} pz`}]};
+      const doc={g,t,q,qc,nt:f.elements.nt.value.trim(),created:true,log:[{t:Date.now(),by:me,firma,a:QCG(g)?`Alta con ${q} regular y ${qc} Quick Change`:`Alta con ${q} pz`}]};
       if(!await cilSave(id,doc,`Alta ${CIL_GRUPOS[g]} ${t} dientes`,firma))return;}
     d.close();renderCil();toast("Cilindro guardado")};
-  if(!c){const gs=$("#cilF").elements.g;const upd=()=>{const isfa=gs.value==="fa";$("#qcl").hidden=!isfa;$("#qlab").textContent=isfa?"Piezas Regular":"Piezas"};gs.onchange=upd;upd()}
+  if(!c){const gs=$("#cilF").elements.g;const upd=()=>{const isfa=QCG(gs.value);$("#qcl").hidden=!isfa;$("#qlab").textContent=isfa?"Piezas Regular":"Piezas"};gs.onchange=upd;upd()}
   $("#csave").onclick=()=>go();
   if($("#cdel")&&c)$("#cdel").onclick=()=>{const x=window.eticomCilindro(c.id);d.close();
     pedirEliminar(`${CIL_GRUPOS[c.g]} · ${c.t} dientes`,"cilindro",x?.id,c.o?._version??x?.version,()=>renderCil())};
