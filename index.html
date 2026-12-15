@@ -564,15 +564,35 @@ async function makeTrazo(t){
   doc.setLineWidth(0.4);pieza(x0,y0,an,al,g);
   doc.setLineWidth(0.25);doc.setFontSize(11);
   const flecha=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const a=Math.atan2(y2-y1,x2-x1);for(const [px,py,d] of [[x1,y1,a],[x2,y2,a+Math.PI]]){doc.line(px,py,px+2.4*Math.cos(d-0.45),py+2.4*Math.sin(d-0.45));doc.line(px,py,px+2.4*Math.cos(d+0.45),py+2.4*Math.sin(d+0.45))}};
+  const punta=(px,py,d)=>{doc.line(px,py,px+2.4*Math.cos(d-0.45),py+2.4*Math.sin(d-0.45));doc.line(px,py,px+2.4*Math.cos(d+0.45),py+2.4*Math.sin(d+0.45))};
+  // Cota horizontal entre x1 y x2 (línea en yc, borde de la pieza en yp, texto en yt); si es muy corta las flechas van por fuera
+  const cotaH=(x1,x2,yc,yp,txt,yt)=>{const s=yc<yp?-1.5:1.5;doc.setLineWidth(0.15);doc.line(x1,yp,x1,yc+s);doc.line(x2,yp,x2,yc+s);doc.setLineWidth(0.25);
+    if(x2-x1>=7)flecha(x1,yc,x2,yc);else{doc.line(x1-5,yc,x2+5,yc);punta(x1,yc,Math.PI);punta(x2,yc,0)}
+    doc.text(txt,(x1+x2)/2,yt,{align:"center"})};
+  // Cota vertical entre y1 y y2 (línea en xc, borde en xp); el texto va girado y centrado, en xt
+  const cotaV=(y1,y2,xc,xp,txt,xt)=>{const s=xc<xp?-1.5:1.5;doc.setLineWidth(0.15);doc.line(xp,y1,xc+s,y1);doc.line(xp,y2,xc+s,y2);doc.setLineWidth(0.25);
+    if(y2-y1>=7)flecha(xc,y1,xc,y2);else{doc.line(xc,y1-5,xc,y2+5);punta(xc,y1,-Math.PI/2);punta(xc,y2,Math.PI/2)}
+    doc.text(txt,xt,(y1+y2)/2+doc.getTextWidth(txt)/2,{angle:90})};
+  // Rótulo de la esquina: línea desde el vértice redondeado de la pieza hasta el texto
+  const esquina=(cx,cy,rr,tx,ty)=>{const px=cx-rr+rr*0.7071,py=cy-rr+rr*0.7071;doc.setLineWidth(0.2);doc.line(px,py,tx+1,ty-3.6);doc.setFillColor(...NEGRO);doc.circle(px,py,0.5,"F");
+    doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text(radio>0?`Esquina ${t.esq} (R ${f(radio)} mm)`:"Esquina a 90°",tx+1,ty,{align:"right"});doc.setFont("helvetica","normal");doc.setFontSize(11)};
   flecha(x0,y0-6,x0+an,y0-6);doc.text((circ?"Ø ":"")+f(h)+" mm Desarrollo",x0+an/2,y0-8,{align:"center"});
   const eje=(circ?"Ø ":"")+f(w)+" mm Eje";flecha(x0-6,y0,x0-6,y0+al);doc.text(eje,x0-8,y0+al/2+doc.getTextWidth(eje)/2,{angle:90});
+  if(!circ)esquina(x0+an,y0+al,radio*g,x0+an+6,y0+al+7);
   // Rollo
   doc.addImage(esquema(w,h),"PNG",78,128,96,60,undefined,"FAST");
   // Formación: columnas al desarrollo y renglones al eje
-  const anT=ny*h+(ny-1)*sy,alT=nx*w+(nx-1)*sx,e=Math.min(1,92/anT,184/alT),xf=228-anT*e/2,yf=104-alT*e/2;
+  const anT=ny*h+(ny-1)*sy,alT=nx*w+(nx-1)*sx,e=Math.min(1,76/anT,158/alT),xf=224-anT*e/2,yf=104-alT*e/2,xr=xf+anT*e,yb=yf+alT*e;
   doc.setDrawColor(...NEGRO);doc.setLineWidth(0.25);
   for(let j=0;j<nx;j++)for(let i=0;i<ny;i++)pieza(xf+i*(h+sy)*e,yf+j*(w+sx)*e,h*e,w*e,e);
-  doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(...ROJO);doc.text(`FORMACIÓN ${Math.round(e*100)}%`,228,206,{align:"center"});
+  doc.setTextColor(...NEGRO);doc.setFont("helvetica","normal");doc.setFontSize(8);
+  const pre=circ?"Ø ":"";
+  cotaH(xf,xf+h*e,yf-6,yf,pre+f(h)+" mm",yf-8);                       // medida de la etiqueta al desarrollo
+  cotaV(yf,yf+w*e,xf-6,xf,pre+f(w)+" mm",xf-8);                       // medida de la etiqueta al eje
+  if(ny>1)cotaH(xf+h*e,xf+(h+sy)*e,yb+5,yb,"Sep. desarrollo "+f(sy)+" mm",yb+9);   // separación al desarrollo
+  if(nx>1)cotaV(yf+w*e,yf+(w+sx)*e,xr+6,xr,"Sep. eje "+f(sx)+" mm",xr+10);          // separación al eje
+  if(!circ)esquina(xr,yb,radio*e,xr+6,yb+14);
+  doc.setFont("helvetica","bold");doc.setFontSize(14);doc.setTextColor(...ROJO);doc.text(`FORMACIÓN ${Math.round(e*100)}%`,224,207,{align:"center"});
   return doc.output("blob");
 }
 // PDF "Solicitud de cotización" para el proveedor (antes se llenaba en Excel).
