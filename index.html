@@ -1135,7 +1135,7 @@ async function openSolPlaca(){
   const quitares=()=>caja.querySelectorAll(".quitar").forEach((q,i)=>q.style.display=i?"":"none");
   f.lista.onchange=aplicarHib;
   $("#addm").onclick=()=>nuevoModelo();nuevoModelo();
-  $("#ssave").onclick=async()=>{err("");
+  const enviar=async()=>{err("");
     const modelos=[...caja.children].map(d=>({planos:d._planos,producto:d.querySelector('[data-p="producto"]').value.trim(),consecutivo:d.querySelector('[data-p="consecutivo"]').value.trim(),tipos:[...d.querySelectorAll("[data-t]:checked")].map(i=>i.dataset.t)}));
     for(const [i,m] of modelos.entries()){
       if(!m.planos.length)return err(`Falta el plano mecánico del modelo ${i+1}.`);
@@ -1146,12 +1146,27 @@ async function openSolPlaca(){
     const proveedores=[...f.querySelectorAll('[name="prov"]:checked')].map(i=>i.value);
     if(!proveedores.length)return err("Elige al menos un proveedor.");
     lsSet("firma",f.firma.value.trim());
-    const boton=$("#ssave");boton.disabled=true;
-    let folio;
-    try{({folio}=await window.eticomSol("et_crear_solicitud_placa",{p_datos:{lista:f.lista.value,cliente:f.cliente.value.trim(),vendedor:f.vendedor.value,proveedores,notas:f.notas.value.trim(),modelos:modelos.map(m=>({producto:m.producto,consecutivo:m.consecutivo,tipos:m.tipos}))}}))}
-    catch(e){boton.disabled=false;return err("No se pudo guardar: "+(e?.message||"sin permiso"))}
-    for(const [i,m] of modelos.entries())for(const [k,a] of m.planos.entries()){try{await guardarPlano(folio,i+1,k+1,a)}catch(x){toast(`La solicitud se registró, pero el plano ${k+1} del modelo ${i+1} no se guardó: cancélala y captúrala de nuevo.`)}}
-    $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada`)};
+    // Vista previa del correo antes de guardar y prepararlo
+    const rv={folio:"(se asigna al guardar)",proveedores,modelos:modelos.map((m,i)=>({orden:i+1,producto:m.producto,consecutivo:m.consecutivo,tipos:m.tipos,planos:m.planos.map(a=>a.name)}))};
+    const nPl=modelos.reduce((n,m)=>n+m.planos.length,0),prueba=localStorage.getItem("correoPruebas");
+    const pie=$("#nf").innerHTML;
+    let prev=$("#prev");if(!prev){prev=document.createElement("div");prev.id="prev";$("#nb").appendChild(prev)}
+    prev.innerHTML=`<p class="notice" style="margin:0 0 10px">Vista previa del correo. Todavía no se guardó nada: revisa y confirma.</p>${proveedores.map(p=>{const para=prueba?[prueba]:(provs.find(x=>x.nombre===p)?.correos||[]);
+      return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px"><div><b>Para:</b> ${esc(para.join(", ")||"(sin correo capturado en Proveedores)")}${prueba?` <small>· modo de pruebas</small>`:""}</div><div><b>Asunto:</b> ${esc(`COTIZACIÓN ${asuntoModelos(rv)} · ${rv.folio}`)}</div><div><b>Adjuntos (${nPl}):</b> ${esc(modelos.flatMap(m=>m.planos.map(a=>a.name)).join(" · "))}</div><iframe style="width:100%;height:340px;border:1px solid var(--line);border-radius:6px;margin-top:8px;background:#fff" srcdoc="${esc(htmlCotizacionPlaca(rv,nPl))}"></iframe></div>`}).join("")}<p class="err" id="perr"></p>`;
+    $("#sf").style.display="none";$("#serr2").style.display="none";prev.style.display="";$("#nb").scrollTop=0;
+    $("#nf").innerHTML=`<button class="btn s" id="pvolver">Volver y corregir</button><button class="btn p" id="pconf">Guardar y preparar correo</button>`;
+    $("#pvolver").onclick=()=>{prev.style.display="none";$("#sf").style.display="";$("#serr2").style.display="";$("#nf").innerHTML=pie;$("#ssave").onclick=enviar};
+    $("#pconf").onclick=async()=>{const perr=m=>$("#perr").textContent=m;perr("");
+      const boton=$("#pconf");boton.disabled=true;
+      let folio;
+      try{({folio}=await window.eticomSol("et_crear_solicitud_placa",{p_datos:{lista:f.lista.value,cliente:f.cliente.value.trim(),vendedor:f.vendedor.value,proveedores,notas:f.notas.value.trim(),modelos:modelos.map(m=>({producto:m.producto,consecutivo:m.consecutivo,tipos:m.tipos}))}}))}
+      catch(e){boton.disabled=false;return perr("No se pudo guardar: "+(e?.message||"sin permiso"))}
+      let faltan=false;
+      for(const [i,m] of modelos.entries())for(const [k,a] of m.planos.entries()){try{await guardarPlano(folio,i+1,k+1,a)}catch(x){faltan=true;toast(`La solicitud se registró, pero el plano ${k+1} del modelo ${i+1} no se guardó: cancélala y captúrala de nuevo.`)}}
+      let aviso="";
+      if(!faltan){try{const dl=await window.claude.use("downloads"),l=await makeCorreosPlaca({...rv,folio});for(const c of l)await dl.save({filename:c.nombre,data:c.data});aviso=" · borrador descargado: ábrelo en Outlook"+(l.some(c=>c.sinCorreo)?" (falta capturar el correo de algún proveedor)":"")}catch(x){aviso=" · no se pudo preparar el correo: usa «Preparar correo» en la solicitud"}}
+      $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada${aviso}`)}};
+  $("#ssave").onclick=enviar;
   $("#dlgNew").showModal();
 }
 const tablaHtml=f=>{const td="border:1px solid #d0d3dc;padding:4px 12px";return `<table style="border-collapse:collapse;font-size:11pt">${f.filter(v=>v[1]!==""&&v[1]!=null).map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table>`};
@@ -1163,9 +1178,11 @@ const bloquesModelos=r=>{const n=(r.modelos||[]).length;return (r.modelos||[]).m
 const pieCorreo=()=>`<p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p>`;
 const cuerpoCorreo=dentro=>`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p>${dentro}${pieCorreo()}</body></html>`;
 // Correo de cotización de placas: solo al proveedor, con el plano mecánico de cada modelo
+const htmlCotizacionPlaca=(r,nPlanos)=>{const plural=nPlanos>1;
+  return cuerpoCorreo(`<p>Favor de cotizar ${plural?"las siguientes placas en una sola cotización":"la siguiente placa"}${r.modelos.length>1?`, agrupadas por etiqueta (${r.modelos.length} etiquetas)`:""}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio]])}${bloquesModelos(r)}<p>Quedamos atentos a sus comentarios. Gracias.</p>`)};
 async function makeCorreosPlaca(r){
-  const adjuntos=await planosDe(r),plural=adjuntos.length>1;
-  const html=cuerpoCorreo(`<p>Favor de cotizar ${plural?"las siguientes placas en una sola cotización":"la siguiente placa"}${r.modelos.length>1?`, agrupadas por etiqueta (${r.modelos.length} etiquetas)`:""}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio]])}${bloquesModelos(r)}<p>Quedamos atentos a sus comentarios. Gracias.</p>`);
+  const adjuntos=await planosDe(r);
+  const html=htmlCotizacionPlaca(r,adjuntos.length);
   const salida=[];
   for(const prov of r.proveedores||[])salida.push(await borradorEml(r,prov,`COTIZACIÓN ${asuntoModelos(r)} · ${r.folio}`,html,adjuntos,"Correo"));
   return salida;
