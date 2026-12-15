@@ -186,6 +186,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
   <div class="bar" style="padding-top:4px">
     <div class="grp"><div id="hojaTabs"></div></div>
     <input id="hojaQ" type="search" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" style="margin-left:auto">
+    <button class="btn p" id="hojaNew">+ Agregar herramienta</button>
     <button class="btn s xbtn" data-exp="hoja-xlsx">Excel</button><button class="btn s xbtn" data-exp="hoja-pdf">PDF</button>
   </div>
   <div class="scroll"><table><thead id="hojaTh"></thead><tbody id="hojaTb"></tbody></table></div>
@@ -323,6 +324,32 @@ function renderHoja(){
   $("#hojaTb").innerHTML=lastHoja.slice(hojaPage*PAGE,(hojaPage+1)*PAGE).map(r=>`<tr style="cursor:default">${r.slice(ini).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${lastHojaH.length}" style="padding:28px;text-align:center;color:var(--muted)">Sin resultados.</td></tr>`;
   $("#hojaN").textContent=`${lastHoja.length} registros · página ${hojaPage+1} de ${pags}`;
   document.querySelectorAll("[data-hpg]").forEach(b=>b.disabled=+b.dataset.hpg<0?!hojaPage:hojaPage>=pags-1);
+}
+
+// Alta manual de una herramienta en las listas de consulta (sin cotización ni flujo, como los suajes láser)
+// Tipo de cada columna: t=texto, n=número, i=entero, m=máquina. Lo obligatorio va en OBLIG (posiciones de columna).
+const HOJA_TIPO={folding:"ttnnnin",sellos:"tnntt",serigrafia:"ii",cilimp:"miii"};
+const HOJA_OBLIG={folding:[0],sellos:[0],serigrafia:[0,1],cilimp:[0,1,2]};
+const HOJA_MAQS=["Aquaflex México","FA10 y FA6","Gallus","Mark Andy 830","Monterrey (M.A 2200)","Nilpeter MO"];
+function openHojaNew(){
+  const id=HOJA_SEC[sec],h=HOJAS[id];if(!h)return;
+  const tipos=HOJA_TIPO[id],oblig=HOJA_OBLIG[id]||[];
+  $("#nh").textContent=`Agregar herramienta · ${h.titulo}`;
+  const campo=(x,i)=>{const t=tipos[i],req=oblig.includes(i)?"required":"",nom=`c${i}`;
+    if(t==="m")return `<label>${esc(x)}<select name="${nom}" ${req}><option value="">Elige…</option>${HOJA_MAQS.map(m=>`<option ${m===hojaG?"selected":""}>${esc(m)}</option>`).join("")}</select></label>`;
+    return `<label id="l${nom}">${esc(x)}${oblig.includes(i)?"":" <small>(opcional)</small>"}<input name="${nom}" ${req} ${t==="t"?"":`inputmode="${t==="i"?"numeric":"decimal"}"`} autocomplete="off"></label>`};
+  $("#nb").innerHTML=`<form class="form" id="hform" autocomplete="off">${h.headers.map(campo).join("")}</form><p class="err" id="nerr"></p>`;
+  $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="save">Guardar herramienta</button>`;
+  const f=$("#hform");
+  if(id==="cilimp"){const sync=()=>{const mo=f.c0.value==="Nilpeter MO";$("#lc3").hidden=!mo;if(!mo)f.c3.value=""};f.c0.onchange=sync;sync()}
+  const guardar=async()=>{if(!f.reportValidity())return;
+    const vals=h.headers.map((x,i)=>f.elements[`c${i}`].value.trim());
+    $("#save").disabled=true;
+    try{await window.eticomSol("et_alta_hoja",{p_lista:id,p_valores:vals})}
+    catch(e){$("#save").disabled=false;return $("#nerr").textContent="No se pudo guardar: "+(e?.message||"sin permiso")}
+    h.rows.push(vals);renderHoja();$("#dlgNew").close();toast("Herramienta agregada a la lista")};
+  $("#save").onclick=guardar;f.onsubmit=e=>{e.preventDefault();guardar()};
+  $("#dlgNew").showModal();
 }
 
 /* ---------- Exportar a Excel y PDF ---------- */
@@ -915,7 +942,7 @@ function renderComp(){
 }
 const numero=v=>parseFloat(String(v??"").replace(/,/g,""))||null;
 // Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
-const COTIZABLES=["Suaje","Cilindro magnético","Cilindro impresor","Hot stamping / embosado","Suaje folding carton","Sello sonrisa","Herramental de serigrafía"];
+const COTIZABLES=["Suaje","Hot stamping / embosado"]; // cilindros, folding carton, sellos y serigrafía no llevan flujo: se agregan a mano en su lista
 function elegirCotizacion(){
   $("#nh").textContent="¿Qué quieres cotizar?";
   $("#nb").innerHTML=`<div class="catpick">${COTIZABLES.map((x,i)=>`<button type="button" class="cp" data-cot="${i}">${esc(x)}</button>`).join("")}</div><p class="err" id="cotmsg"></p>`;
@@ -1654,7 +1681,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="pv"){page--;render();scrollTo({top:$("#cats").offsetTop})}
   if(e.target.id==="nx"){page++;render();scrollTo({top:$("#cats").offsetTop})}
 });
-$("#newBtn").onclick=openNew;
+$("#newBtn").onclick=openNew;$("#hojaNew").onclick=openHojaNew;
 $("#gen").onclick=()=>{formFor(cur,true);$("#dlgNew").showModal()};
 $("#cilNew").onclick=()=>openCil(null);
 $("#topmenu").addEventListener("click",e=>{if(e.target.closest('[data-sec="compras"]'))elegirCotizacion()});
