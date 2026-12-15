@@ -15,6 +15,8 @@ Pendiente del usuario:
 
 Sin probar: entrar a la pantalla con un usuario de Ingeniería o de Producción; guardar un usuario y un suaje láser desde el formulario.
 
+- **Regla de correos (15 dic 2026):** ningún correo se envía solo. El sistema arma el correo (destinatarios, asunto, cuerpo y adjuntos) y abre el borrador en el Outlook de quien usa el sistema, para revisarlo y enviarlo a mano.
+
 ## Dónde está cada cosa
 - Código: este repositorio (GitHub Pages publica la rama `main`; el usuario publica con *Push origin* en GitHub Desktop).
 - Datos, usuarios, archivos y funciones: proyecto `eticom` en Supabase.
