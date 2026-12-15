@@ -306,7 +306,7 @@
     return {
       _id: s.id, _version: s.version, folio: s.folio, status: s.status, motivo: s.motivo, cat: s.lista, sistema: s.sistema || "",
       rep: s.reposicion ? { tipo: s.reposicion.tipo, causa: s.reposicion.causa, terminada: s.reposicion.produccion_terminada, pedido: s.reposicion.numero_pedido_produccion || "", cliente: s.reposicion.cliente_produccion || "",
-        grabado: s.reposicion.numero_grabado_solicitado, herramienta: porId.get(s.reposicion.suaje_id) || "" } : undefined,
+        grabado: s.reposicion.numero_grabado_solicitado, herramienta: porId.get(s.reposicion.suaje_id ?? s.reposicion.placa_id) || "" } : undefined,
       eje: texto(s.eje), des: texto(s.des), forma: s.forma || "", esq: s.esquinas || "", flecha: s.flecha || "", nivel: s.nivel || "", material: s.material || "",
       cavEje: texto(s.cav_eje), cavDes: texto(s.cav_des), dientes: texto(s.dientes), sep: s.sep, sepEje: s.sep_eje,
       aplicacion: s.aplicacion || "", acabado: s.acabado || "", tipoSuaje: s.tipo_suaje || "",
