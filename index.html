@@ -1475,7 +1475,7 @@ async function pedirReposicion(c,t,rechazo=false){
   const opc=(lista,sel)=>{const l=lista.filter(x=>x.activo!==false);return (l.length===1?"":`<option value="">Elige…</option>`)+l.map(x=>`<option value="${x.id}" ${sel&&x.nombre.toLowerCase()===sel.toLowerCase()?"selected":""}>${esc(x.nombre)}</option>`).join("")};
   $("#dlgTool").close();
   $("#nh").textContent=rechazo?"Rechazar herramienta":"Solicitar reposición / reafilado";
-  const causas=rechazo?cat.causas_rechazo:cat.causas_reposicion;
+  const causas=(rechazo?cat.causas_rechazo:cat.causas_reposicion).filter(x=>(x.herramentales||[]).includes("suajes"));
   $("#nb").innerHTML=`<p style="margin-top:0">${esc(catLabel(c.id))} · ${esc(refDe(c,t))}</p><form class="form" id="nform" autocomplete="off">
     <label class="w">Número grabado en la placa<input name="grabado" required value="${esc(t.o?.grabado||"")}"></label>
     <label class="w">${rechazo?"Causa del rechazo":"Causa"}<select name="causa" required>${opc(causas)}</select></label>

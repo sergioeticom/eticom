@@ -55,7 +55,7 @@
   const PERFILES = { administrador: "Administrador", ingenieria: "Ingeniería", produccion: "Producción" };
 
   // Catálogos de un solo dato (nombre) que usa la solicitud de cotización.
-  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación", causas_reposicion: "Causas de reposición", causas_rechazo: "Causas de rechazo" };
+  const OPCIONES = { tipos_suaje: "Tipos de suaje", acabados: "Acabados", aplicaciones: "Tipos de aplicación" };
   function abrirOpciones(catalogo) {
     const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
@@ -87,6 +87,45 @@
     intentar(d, pintar);
   }
 
+  // Causas de reposición y de rechazo: cada causa indica a qué tipos de herramental aplica.
+  const CAUSAS = { causas_reposicion: ["reposicion", "Causas de reposición"], causas_rechazo: ["rechazo", "Causas de rechazo"] };
+  const HERRAMENTALES = [["suajes", "Suajes"], ["hot-stamping", "Hot Stamping / Embosado"], ["folding", "Suajes Folding Carton"], ["sellos", "Sellos Sonrisa"], ["cil-magneticos", "Cilindros Magnéticos"], ["cil-impresores", "Cilindros Impresores"], ["serigrafia", "Herramental Serigrafía"]];
+  function abrirCausas(catalogo) {
+    const [tipo, titulo0] = CAUSAS[catalogo];
+    const d = ventana(titulo0, `<div data-lista></div>
+      <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
+        <label>Nombre<input name="nombre" maxlength="80" required></label>
+        <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
+        <fieldset class="w" style="border:1px solid #dde0e7;border-radius:8px;padding:8px 12px;margin:0"><legend style="font-size:13px;padding:0 6px">Esta causa aplica a</legend>
+          ${HERRAMENTALES.map(([k, l]) => `<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><input type="checkbox" name="herr" value="${k}" checked style="width:auto"> ${l}</label>`).join("")}
+        </fieldset>
+        <div style="display:flex;gap:8px"><button class="btn p">Guardar</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
+    const lista = d.querySelector("[data-lista]"), form = d.querySelector("form"), titulo = d.querySelector("[data-titulo]");
+    const marcar = v => form.querySelectorAll("[name=herr]").forEach(c => { c.checked = v.includes(c.value); });
+    const etiqueta = v => v.length === HERRAMENTALES.length ? "Todos los herramentales" : HERRAMENTALES.filter(([k]) => v.includes(k)).map(([, l]) => l).join(", ");
+    let filas = [], editando = null;
+    const nuevo = () => { editando = null; form.reset(); marcar(HERRAMENTALES.map(([k]) => k)); titulo.textContent = "Agregar"; };
+    const pintar = async () => {
+      filas = (await rpc("et_listar_catalogos"))[catalogo];
+      lista.innerHTML = filas.map(x => `<div class="guia"><span style="margin-right:auto"><b>${h(x.nombre)}</b><br><small>${h(etiqueta(x.herramentales || []))}</small></span>${x.activo ? "" : "<small>Inactivo</small>"}<button type="button" class="btn s" data-id="${x.id}">Editar</button></div>`).join("") || "<p>Todavía no hay registros.</p>";
+    };
+    lista.onclick = e => {
+      const x = filas.find(f => String(f.id) === e.target.closest("[data-id]")?.dataset.id);
+      if (!x) return;
+      editando = x.id; form.elements.nombre.value = x.nombre; form.elements.activo.value = x.activo ? "1" : ""; marcar(x.herramentales || []); titulo.textContent = "Editar";
+    };
+    d.querySelector("[data-nuevo]").onclick = nuevo;
+    form.onsubmit = e => {
+      e.preventDefault();
+      intentar(d, async () => {
+        const herr = [...form.querySelectorAll("[name=herr]:checked")].map(c => c.value);
+        await rpc("et_guardar_causa", { p_tipo: tipo, p_id: editando, p_nombre: form.elements.nombre.value, p_activo: !!form.elements.activo.value, p_herramentales: herr });
+        nuevo(); await pintar();
+        return "Guardado.";
+      });
+    };
+    intentar(d, pintar);
+  }
   // Botón "Catálogos": reúne usuarios, proveedores, vendedores, materiales, ingeniería y las opciones del suaje.
   function catalogos(donde, yo) {
     const caja = document.createElement("div");
@@ -97,12 +136,13 @@
         ${[["proveedores", "Proveedores"], ["vendedores", "Vendedores"], ["materiales", "Materiales"]]
           .map(([k, l]) => `<button type="button" class="btn s" data-sec="${k}">${l}</button>`).join("")}
         ${Object.entries(OPCIONES).map(([k, l]) => `<button type="button" class="btn s" data-opcion="${k}">${l}</button>`).join("")}
+        ${Object.entries(CAUSAS).map(([k, [, l]]) => `<button type="button" class="btn s" data-causa="${k}">${l}</button>`).join("")}
         ${["administrador", "ingenieria"].includes(yo.perfil) ? '<button type="button" class="btn s" data-eliminadas>Herramientas eliminadas</button>' : ""}
       </div>`;
     const boton = caja.querySelector("#catBtn"), lista = boton.nextElementSibling;
     const mostrar = si => { lista.hidden = !si; lista.style.display = si ? "flex" : "none"; boton.setAttribute("aria-expanded", si); };
     boton.onclick = () => mostrar(lista.hidden);
-    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); const o = e.target.closest("[data-opcion]"); if (o) abrirOpciones(o.dataset.opcion); if (e.target.closest("[data-eliminadas]")) abrirEliminadas(); });
+    lista.addEventListener("click", e => { if (e.target.closest("[data-usuarios]")) abrirUsuarios(); const o = e.target.closest("[data-opcion]"); if (o) abrirOpciones(o.dataset.opcion); const ca = e.target.closest("[data-causa]"); if (ca) abrirCausas(ca.dataset.causa); if (e.target.closest("[data-eliminadas]")) abrirEliminadas(); });
     // Se cierra al elegir una opción, al hacer clic fuera o con Escape.
     document.addEventListener("click", e => { if (e.target !== boton) mostrar(false); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") mostrar(false); });
