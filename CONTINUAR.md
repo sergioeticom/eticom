@@ -94,3 +94,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - sql/28: el catálogo Ingeniería salió del menú; los correos se capturan en Usuarios (perfil Ingeniería). Usuario zcruz creado; falta que el administrador le ponga contraseña desde Usuarios.
 - sql/29: borradas et_destinatarios, et_destinatario_correos y et_guardar_destinatario. Los correos de Ingeniería salen solo de Usuarios.
 - Trazo de suaje: ahora lleva acotaciones: medida de la etiqueta al eje y al desarrollo, separaciones, y rótulo de la esquina, tanto en la etiqueta grande como en la formación.
+- Reposiciones (15 dic): la solicitud va al proveedor e Ingeniería, y también a ventas si la producción NO se terminó. El aviso interno (con pedido y cliente) solo sale si NO se terminó. Rechazos sin cambio.
