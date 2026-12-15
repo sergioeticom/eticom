@@ -683,7 +683,21 @@ async function borradorEml(r,prov,asunto,html,adjuntos,prefijo,destino){
     partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
   }
   partes.push(`--${limite}--`,``);
-  return {prov,sinCorreo:!correos.length,nombre:`${prefijo}_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})};
+  return {prov,sinCorreo:!correos.length,para:correos,prueba:!!prueba,asunto,html,adjuntosNombres:adjuntos.map(a=>a[0]),nombre:`${prefijo}_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})};
+}
+// Vista previa de uno o varios borradores antes de descargarlos o de guardar el paso. Responde true si se confirma.
+function vistaPrevia(lista,titulo,textoOk){
+  lista=(lista||[]).filter(Boolean);if(!lista.length)return Promise.resolve(true);
+  return new Promise(ok=>{
+    $("#nh").textContent=titulo;
+    $("#nb").innerHTML=`<p class="notice" style="margin:0 0 10px">Vista previa. Todavía no se descargó nada: revisa y confirma. El correo no se envía solo: se abre como borrador en Outlook.</p>${lista.map(c=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px"><div><b>Para:</b> ${esc((c.para||[]).join(", ")||"(sin correo capturado en Proveedores)")}${c.prueba?` <small>· modo de pruebas</small>`:""}</div><div><b>Asunto:</b> ${esc(c.asunto)}</div><div><b>Adjuntos (${(c.adjuntosNombres||[]).length}):</b> ${esc((c.adjuntosNombres||[]).join(" · ")||"ninguno")}</div><iframe style="width:100%;height:320px;border:1px solid var(--line);border-radius:6px;margin-top:8px;background:#fff" srcdoc="${esc(c.html)}"></iframe></div>`).join("")}`;
+    $("#nf").innerHTML=`<button class="btn s" id="pvno">Cancelar</button><button class="btn p" id="pvsi">${esc(textoOk||"Confirmar")}</button>`;
+    const d=$("#dlgNew");let hecho=false;
+    const fin=v=>{if(hecho)return;hecho=true;d.removeEventListener("close",alCerrar);if(d.open)d.close();ok(v)},alCerrar=()=>fin(false);
+    d.addEventListener("close",alCerrar);
+    $("#pvno").onclick=()=>fin(false);$("#pvsi").onclick=()=>fin(true);
+    if(!d.open)d.showModal();
+  });
 }
 // Una herramienta nació en este sistema si ya tenía su propia solicitud de fabricación
 const nacioAqui=r=>Object.values(SOL).some(s=>!s.rep&&s.toolRef&&s.toolRef===r.rep?.herramienta);
@@ -714,7 +728,9 @@ async function makeReposicion(r){
 }
 async function bajarReposicion(r){
   const dl=await window.claude.use("downloads");
-  for(const c of await makeReposicion(r))await dl.save({filename:c.nombre,data:c.data});
+  const lista=await makeReposicion(r);
+  if(!await vistaPrevia(lista,`Vista previa · ${r.rep.tipo==="Rechazo"?"aviso de rechazo":"correos de reposición"} · ${r.folio}`,"Descargar borrador"))return "Se canceló: no se descargó ningún correo. Puedes volver a prepararlo con «Preparar correo».";
+  for(const c of lista)await dl.save({filename:c.nombre,data:c.data});
   const a=r.rep.terminada?"Ingeniería":"ventas e Ingeniería";
   return (r.rep.tipo==="Rechazo"?`Se descargó el aviso a ${a} (al proveedor no se le escribe): ábrelo para revisarlo y enviarlo en Outlook.`:r.rep.terminada?"Se descargó la solicitud para el proveedor, con copia a Ingeniería: ábrela para revisarla y enviarla en Outlook.":`Se descargaron dos correos (solicitud al proveedor con copia a Ingeniería, y aviso a ${a}): ábrelos para revisarlos y enviarlos en Outlook.`)+(destinatarios().some(d=>d.activo!==false)?"":" Falta capturar el correo de Ingeniería en Catálogos → Usuarios.");
 }
@@ -1265,6 +1281,7 @@ async function openSol(id){
     if(!confirm(fabricando?`¿Cancelar el pedido de ${r.folio}? Se descargará el correo para el proveedor y quedará pendiente hasta que un administrador lo libere.`:r.rep?.tipo==="Rechazo"&&!cots.length?`¿Cancelar la solicitud ${r.folio}? La herramienta vuelve a Disponible.`:`¿Cancelar la solicitud ${r.folio}? Se descargará el correo para avisar al proveedor.`))return;
     const boton=e.target;boton.disabled=true;
     try{const correos=await makeCancelacion(r);
+      if(!await vistaPrevia(correos,`Vista previa · correo de cancelación · ${r.folio}`,"Cancelar y descargar borrador")){boton.disabled=false;return}
       if(!await commit("et_cancelar",{p_nota:f.cm.value.trim()||"Sin motivo específico"},nuevo)){boton.disabled=false;return}
       await bajarCancelacion(correos);await openSol(id);if(correos.length)$("#aerr").textContent=avisoCancelacion}
     catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo cancelar: "+(x?.message||x)}};
@@ -1283,14 +1300,16 @@ async function openSol(id){
   if($("#lib"))$("#lib").onclick=()=>resolver(true);
   if($("#nolib"))$("#nolib").onclick=()=>resolver(false);
   if($("#copiar"))$("#copiar").onclick=()=>{$("#dlgTool").close();openSolNew(r)};
-  if($("#ccan"))$("#ccan").onclick=async()=>{try{await bajarCancelacion(await makeCancelacion(r));$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
+  if($("#ccan"))$("#ccan").onclick=async()=>{try{const l=await makeCancelacion(r);if(!await vistaPrevia(l,`Vista previa · correo de cancelación · ${r.folio}`,"Descargar borrador"))return;await bajarCancelacion(l);$("#aerr").textContent=avisoCancelacion}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#spdf"))$("#spdf").onclick=async e=>{e.stopPropagation();try{const dl=await window.claude.use("downloads"),n=`ETICOM_Solicitud_${r.folio}_${+r.eje}x${+r.des}.pdf`;await dl.save({filename:n,data:await makeSolicitudPdf(r)});toast("Archivo listo: "+n)}catch(x){$("#aerr").textContent="No se pudo generar el PDF: "+(x?.message||x)}};
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
   if($("#disnom"))leerTrazo(r.folio).then(a=>{if($("#disnom"))$("#disnom").textContent=a?"✓ "+a.name:"Esta solicitud no tiene trazo guardado."}).catch(()=>{});
   if($("#smail"))$("#smail").onclick=async e=>{e.target.disabled=true;$("#aerr").textContent="Preparando correo…";
-    if(r.herr==="placas"){try{const dl=await window.claude.use("downloads"),l=await makeCorreosPlaca(r);for(const c of l)await dl.save({filename:c.nombre,data:c.data});const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false;return}
+    if(r.herr==="placas"){try{const dl=await window.claude.use("downloads"),l=await makeCorreosPlaca(r);if(!await vistaPrevia(l,`Vista previa · cotización · ${r.folio}`,"Descargar borrador")){$("#aerr").textContent="Se canceló: no se descargó nada.";e.target.disabled=false;return}for(const c of l)await dl.save({filename:c.nombre,data:c.data});const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false;return}
     if(r.rep){try{$("#aerr").textContent=await bajarReposicion(r)}catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false;return}
-    try{const dl=await window.claude.use("downloads"),l=await makeCorreos(r,TRAZABLES.includes(r.forma)?null:await leerTrazo(r.folio));for(const c of l)await dl.save({filename:c.nombre,data:c.data});
+    try{const dl=await window.claude.use("downloads"),l=await makeCorreos(r,TRAZABLES.includes(r.forma)?null:await leerTrazo(r.folio));
+      if(!await vistaPrevia(l,`Vista previa · cotización · ${r.folio}`,"Descargar borrador")){$("#aerr").textContent="Se canceló: no se descargó nada.";e.target.disabled=false;return}
+      for(const c of l)await dl.save({filename:c.nombre,data:c.data});
       const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}
     catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false};
   // Guarda y vuelve a abrir la solicitud para seguir en el mismo lugar
@@ -1346,11 +1365,13 @@ async function openSol(id){
     boton.disabled=true;
     try{
       const correo=await (r.herr==="placas"?makeConfirmacionPlaca:makeConfirmacion)(r,{prov:c.prov,precio:c.precio,moneda:c.moneda,numero:c.numero,entrega:r.herr==="placas"?c.promesa:entregaEsperada()});
+      if(!await vistaPrevia([correo],`Vista previa · confirmación de pedido · ${r.folio}`,"Confirmar pedido y descargar borrador")){boton.disabled=false;$("#aerr").textContent="Se canceló: el pedido no se confirmó.";return}
       if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||"",...(r.herr==="placas"?{p_promesa:c.promesa}:{})},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
       await descargar(correo);await openSol(id);$("#aerr").textContent=avisoCorreo(correo);
     }catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo confirmar: "+(x?.message||x)}
   }
   if($("#cmail"))$("#cmail").onclick=async()=>{try{const numero=$("#numcot")?$("#numcot").value.trim():elegida.numero;const x=await (r.herr==="placas"?makeConfirmacionPlaca:makeConfirmacion)(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero,entrega:r.promesa||entregaEsperada()});
+      if(!await vistaPrevia([x],`Vista previa · confirmación de pedido · ${r.folio}`,"Descargar borrador"))return;
       if($("#numcot")&&x&&numero!==(elegida.numero||""))await window.eticomSol("et_guardar_numero_cotizacion",{p_folio:r.folio,p_numero:numero});
       await descargar(x);$("#aerr").textContent=avisoCorreo(x)}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#gadd"))$("#gadd").onclick=()=>{const num=$("#gnum").value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
