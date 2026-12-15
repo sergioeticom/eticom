@@ -335,7 +335,7 @@ function exportData(kind){
   if(kind==="suajes"){const c=cur;const filt=[$("#q").value&&`Búsqueda: "${$("#q").value}"`,$("#fs").value&&"Estatus: "+$("#fs").value,$("#ff").value&&"Forma: "+$("#ff").value].filter(Boolean).join(" · ");
     return {title:SECS.find(x=>x[0]===sec)[1]+" · "+c.label,sub:`Planta ${c.plant||"por confirmar"}${filt?" · "+filt:""}`,headers:[...c.headers,"Estatus"],rows:lastList.map((t,i)=>[...(sinNo(c)?[String(i+1),...t.vals.slice(1)]:t.vals),t.status]),num:new Set(["No.","NO. DE PLACA","No. DE PLACA","HOT STAMPING","EMBOSS","DEBOSS","HÍBRIDA","Eje","Des","Desarrollo","Dts","Dientes","TH","Flecha"]),wide:new Set(["Observaciones","OBSERVACIONES","Cliente","Vendedor","CLIENTE","PRODUCTO"])}}
   if(kind==="cil"){const fa=QCG(cilG);return {title:"Cilindros magnéticos"+(cilG?" · "+CIL_GRUPOS[cilG]:""),sub:$("#cilQ").value?`Búsqueda: ${$("#cilQ").value}`:"",
-    headers:["Cilindro","Dientes","Piezas",...(fa?["Regular","Quick Change"]:[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?[c.q,c.qc]:[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
+    headers:["Cilindro","Dientes","Piezas",...(fa?(cilG==="fa10"?["Quick Change"]:["Regular","Quick Change"]):[]),"Notas"],rows:lastCil.map(c=>[CIL_GRUPOS[c.g]||c.g,c.t,c.tot,...(fa?(cilG==="fa10"?[c.qc]:[c.q,c.qc]):[]),c.nt]),num:new Set(["Dientes","Piezas","Regular","Quick Change"]),wide:new Set(["Notas"])}}
   if(kind==="comp"){return {title:"Cotizaciones y compras"+(compT?" · "+TIPOS.find(x=>x[0]===compT)[1]:""),sub:$("#compQ").value?"Búsqueda: "+$("#compQ").value:"",headers:["Folio","Fecha","Lista","Medida (mm)","Cav. eje","Cav. desarrollo","Dientes","Separación (mm)","Nivel de corte","Material","Cliente","Vendedor","Proveedor","Cotización","OC","Guías","Estatus","Último movimiento por","Entrega esperada","Alertas"],
     rows:lastComp.map(r=>[r.folio,new Date(r.created).toLocaleDateString("es-MX"),catLabel(r.cat),`${r.eje} X ${r.des}`,r.cavEje||"",r.cavDes||"",r.dientes||"",r.sep??"",r.nivel||"",r.material||"",r.cliente||"",r.vendedor||"",r.proveedor||"",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"",r.pedido?.no||r.oc||"",(r.guias||[]).map(g=>`${g.carrier} ${g.num}${g.estado?" ("+g.estado+")":""}`).join(" · "),r.status,r.log?.at(-1)?.firma||"",prometido(r),alertas(r).map(a=>a[1]).join(" · ")]),
     num:new Set(["Cav. eje","Cav. desarrollo","Dientes","Separación (mm)"]),wide:new Set(["Cliente","Guías"])}}
@@ -1233,8 +1233,8 @@ function renderCil(){
   const fa=QCG(cilG);lastCil=list;
   const pags=Math.max(1,Math.ceil(list.length/PAGE));cilPage=Math.min(cilPage,pags-1);
   $("#cilPager").innerHTML=`<span>${list.length} registros · página ${cilPage+1} de ${pags}</span><button class="btn s" data-cpg="-1" ${cilPage?"":"disabled"}>Anterior</button><button class="btn s" data-cpg="1" ${cilPage<pags-1?"":"disabled"}>Siguiente</button>`;
-  $("#cilTh").innerHTML=`<tr><th>Cilindro</th><th class="c">Dientes</th><th class="c">Piezas</th>${fa?`<th class="c">Regular</th><th class="c">Quick Change</th>`:""}<th>Notas</th></tr>`;
-  $("#cilTb").innerHTML=list.slice(cilPage*PAGE,(cilPage+1)*PAGE).map(c=>`<tr data-cil="${esc(c.id)}"><td>${esc(CIL_GRUPOS[c.g]||c.g)}${c.created?`<span class="new">NUEVO</span>`:""}</td><td class="c"><b>${c.t}</b></td><td class="c">${c.tot>0?c.tot:`<span class="gap out">0</span>`}</td>${fa?`<td class="c">${c.q}</td><td class="c">${c.qc}</td>`:""}<td class="obs">${esc(c.nt)}</td></tr>`).join("")||`<tr><td colspan="${fa?6:4}" style="padding:28px;text-align:center;color:var(--muted)">Sin cilindros con ese filtro.</td></tr>`;
+  $("#cilTh").innerHTML=`<tr><th>Cilindro</th><th class="c">Dientes</th><th class="c">Piezas</th>${fa?`${cilG==="fa10"?"":`<th class="c">Regular</th>`}<th class="c">Quick Change</th>`:""}<th>Notas</th></tr>`;
+  $("#cilTb").innerHTML=list.slice(cilPage*PAGE,(cilPage+1)*PAGE).map(c=>`<tr data-cil="${esc(c.id)}"><td>${esc(CIL_GRUPOS[c.g]||c.g)}${c.created?`<span class="new">NUEVO</span>`:""}</td><td class="c"><b>${c.t}</b></td><td class="c">${c.tot>0?c.tot:`<span class="gap out">0</span>`}</td>${fa?`${cilG==="fa10"?"":`<td class="c">${c.q}</td>`}<td class="c">${c.qc}</td>`:""}<td class="obs">${esc(c.nt)}</td></tr>`).join("")||`<tr><td colspan="${fa?(cilG==="fa10"?5:6):4}" style="padding:28px;text-align:center;color:var(--muted)">Sin cilindros con ese filtro.</td></tr>`;
 }
 async function cilSave(id,doc,a,firma){
   cilOv[id]=doc;const mt={t:Date.now(),by:me,firma,a};meta.cilindros=mt;
@@ -1249,7 +1249,7 @@ async function openCil(id){
   const log=(c?.o?.log||[]).slice().reverse();
   $(B).innerHTML=`<form class="form" id="cilF" autocomplete="off">
    ${c?"":`<label>Cilindro<select name="g" required>${Object.entries(CIL_GRUPOS).map(([k,l])=>`<option value="${k}" ${k===cilG?"selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Dientes<input name="t" inputmode="numeric" required></label>`}
-   <label><span id="qlab">${c&&QCG(c.g)?"Piezas Regular":"Piezas"}</span><input name="q" inputmode="numeric" required value="${c?esc(c.q):"1"}"></label>${!c||QCG(c.g)?`<label id="qcl" ${!c&&!QCG(cilG)?"hidden":""}>Piezas Quick Change<input name="qc" inputmode="numeric" value="${c?esc(c.qc):"0"}"></label>`:""}
+   <label id="ql" ${c&&c.g==="fa10"?"hidden":""}><span id="qlab">${c&&QCG(c.g)?"Piezas Regular":"Piezas"}</span><input name="q" inputmode="numeric" required value="${c?esc(c.q):"1"}"></label>${!c||QCG(c.g)?`<label id="qcl" ${!c&&!QCG(cilG)?"hidden":""}>Piezas Quick Change<input name="qc" inputmode="numeric" value="${c?esc(c.qc):"0"}"></label>`:""}
    <label class="w">Notas <span class="hint">(ej. 1 dañado)</span><input name="nt" value="${c?esc(c.nt):""}"></label>
    ${c?`<label class="w">Comentario del cambio<input name="cm" placeholder="Ej. Llegó cilindro nuevo"></label>`:""}
    ${firmaField(fm0)}</form><p class="err" id="cerr"></p>
@@ -1268,7 +1268,7 @@ async function openCil(id){
       const doc={g,t,q,qc,nt:f.elements.nt.value.trim(),created:true,log:[{t:Date.now(),by:me,firma,a:QCG(g)?`Alta con ${q} regular y ${qc} Quick Change`:`Alta con ${q} pz`}]};
       if(!await cilSave(id,doc,`Alta ${CIL_GRUPOS[g]} ${t} dientes`,firma))return;}
     d.close();renderCil();toast("Cilindro guardado")};
-  if(!c){const gs=$("#cilF").elements.g;const upd=()=>{const isfa=QCG(gs.value);$("#qcl").hidden=!isfa;$("#qlab").textContent=isfa?"Piezas Regular":"Piezas"};gs.onchange=upd;upd()}
+  if(!c){const gs=$("#cilF").elements.g;const upd=()=>{const isfa=QCG(gs.value),f10=gs.value==="fa10",ff=$("#cilF").elements;$("#qcl").hidden=!isfa;$("#ql").hidden=f10;$("#qlab").textContent=isfa?"Piezas Regular":"Piezas";if(f10){ff.q.value=0;if(!(+ff.qc.value))ff.qc.value=1}};gs.onchange=upd;upd()}
   $("#csave").onclick=()=>go();
   if($("#cdel")&&c)$("#cdel").onclick=()=>{const x=window.eticomCilindro(c.id);d.close();
     pedirEliminar(`${CIL_GRUPOS[c.g]} · ${c.t} dientes`,"cilindro",x?.id,c.o?._version??x?.version,()=>renderCil())};
