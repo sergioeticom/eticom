@@ -1,0 +1,3 @@
+-- 32: Gallus 11" diente 86: se quita la pieza dañada; queda 1 pieza y sin nota.
+update public.et_cilindros set piezas=1, notas=null, version=version+1, actualizado_en=now() where id=49 and grupo='mx11' and dientes=86;
+insert into public.et_historial(cilindro_id,usuario_id,firma,accion,nota) values (49,3,'Ajuste por lista física','Cambio: México 11" diente 86: 1 pieza, sin nota de dañado','Lista física del 15 dic 2026');
