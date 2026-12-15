@@ -95,3 +95,4 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - sql/29: borradas et_destinatarios, et_destinatario_correos y et_guardar_destinatario. Los correos de Ingeniería salen solo de Usuarios.
 - Trazo de suaje: ahora lleva acotaciones: medida de la etiqueta al eje y al desarrollo, separaciones, y rótulo de la esquina, tanto en la etiqueta grande como en la formación.
 - Reposiciones (15 dic): la solicitud va solo al proveedor e Ingeniería. Ventas recibe únicamente el aviso (con pedido y cliente, sin proveedor ni sus correos) y solo si la producción NO se terminó. Rechazos sin cambio.
+- Asuntos de reposición y rechazo revisados por Sergio (15 dic): solicitud «SOLICITUD DE REPOSICIÓN / REAFILADO · PLACA…»; aviso «AVISO · Producción NO terminada · …» (reposición y rechazo); rechazo con producción terminada solo «RECHAZO de herramienta · placa…». Correos aprobados.
