@@ -1260,7 +1260,7 @@ async function openSol(id){
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
         const previa=cots[0];
-        if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||(r.herr==="placas"?(texto.match(/\bID\s*:?\s*(\d{3,})/i)||[])[1]:num)||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida"))return;
+        if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||(r.herr==="placas"?(texto.match(/\bID\s*:?\s*(\d{3,})/i)||[])[1]:num)||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:r.herr==="placas"?"MXN":(p?.moneda||"USD"),p_nota:nota},"Cotización recibida"))return;
         if(r.herr!=="placas")await window.eticomSol("et_guardar_detalle_cotizacion",{p_folio:r.folio,p_precio_herramienta:det.herramienta,p_flete:det.flete,p_vigencia:det.vigencia||null});
         await openSol(id);$("#aerr").textContent=sinArchivo;return;
       }
