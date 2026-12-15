@@ -1055,7 +1055,7 @@ async function openSol(id){
     ${activa?`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
     ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
-      <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio total<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
+      <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio (sin envío)<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
       <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label><label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>
       <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
@@ -1132,7 +1132,7 @@ async function openSol(id){
       const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
       if(etapa==="cot"){
         const det=buscarDatosProveedor(texto,c.adjuntos.concat(entrada.name||"").join(" "));
-        const p=det.total?{precio:String(det.total),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
+        const precioDet=det.herramienta??det.total,p=precioDet?{precio:String(precioDet),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         COTEJOS[id]=cotejarCotizacion(texto,r);
         const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
