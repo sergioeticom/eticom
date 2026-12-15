@@ -713,6 +713,7 @@ async function makeConfirmacion(r,p){
 }
 // Aviso de cancelación: de la solicitud de cotización o del pedido ya confirmado, con los mismos documentos que recibió el proveedor
 async function makeCancelacion(r){
+  if(r.herr==="placas")return makeCancelacionPlaca(r);
   const elegida=(r.cots||[]).find(c=>c.elegida),cot=elegida||(r.cots||[])[0],provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
   const pedido=!!(elegida||r.pedido)||["Pedido enviado","Trabajando herramental"].includes(r.status);
   const tabla=[["Número de solicitud ETICOM",r.folio],["Número grabado en la placa",r.rep?.grabado],["Número de cotización",cot?.numero],...(pedido?[["Pedido ETICOM",r.pedido?.no],["Pedido del proveedor",r.pedidoProv],["Número de serie del suaje",r.serie],["Precio cotizado",elegida?`${elegida.precio} ${elegida.moneda}`:""]]:[]),["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Sistema",r.sistema]].filter(x=>x[1]!==""&&x[1]!=null);
@@ -908,9 +909,9 @@ function renderComp(){
   $("#compTipo").innerHTML=TIPOS.map(([k,l])=>`<button class="fstep" data-ct="${k}" aria-pressed="${k===compT}">${l}<b>${todas.filter(r=>enLista(r)&&(!k||tipoDe(r)===k)).length}</b></button>`).join("");
   const q=$("#compQ").value.trim().toLowerCase();
   // Al buscar se incluyen también las que ya llegaron o se cancelaron
-  const list=all.filter(r=>q?[r.folio,r.cliente,r.vendedor,r.producto,`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q):enLista(r));
+  const list=all.filter(r=>q?[r.folio,r.cliente,r.vendedor,r.producto,resumenModelos(r),...(r.modelos||[]).map(m=>m.numero),`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q):enLista(r));
   lastComp=list;
-  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${esc(r.eje)} X ${esc(r.des)}</td><td class="c">${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap rojo" style="display:inline-block;margin:0 4px 4px 0">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
+  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${r.herr==="placas"?esc(resumenModelos(r)):`${esc(r.eje)} X ${esc(r.des)}`}</td><td class="c">${r.herr==="placas"?"–":`${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}`}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap rojo" style="display:inline-block;margin:0 4px 4px 0">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
 }
 const numero=v=>parseFloat(String(v??"").replace(/,/g,""))||null;
 // Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
@@ -920,7 +921,7 @@ function elegirCotizacion(){
   $("#nb").innerHTML=`<div class="catpick">${COTIZABLES.map((x,i)=>`<button type="button" class="cp" data-cot="${i}">${esc(x)}</button>`).join("")}</div><p class="err" id="cotmsg"></p>`;
   $("#nf").innerHTML=`<button class="btn s" data-close>Solo ver solicitudes</button>`;
   $("#nb").querySelectorAll("[data-cot]").forEach(b=>b.onclick=()=>{const i=+b.dataset.cot;
-    if(!i){$("#dlgNew").close();openSolNew()}else $("#cotmsg").textContent=`La solicitud de ${COTIZABLES[i].toLowerCase()} todavía está por definir.`});
+    if(!i){$("#dlgNew").close();openSolNew()}else if(COTIZABLES[i]==="Hot stamping / embosado"){$("#dlgNew").close();openSolPlaca()}else $("#cotmsg").textContent=`La solicitud de ${COTIZABLES[i].toLowerCase()} todavía está por definir.`});
   if(!$("#dlgNew").open)$("#dlgNew").showModal();
 }
 async function openSolNew(base){
@@ -1030,10 +1031,129 @@ async function openSolNew(base){
   }
   $("#dlgNew").showModal();
 }
+/* ---------- Placas de hot stamping, emboss y deboss ---------- */
+const TIPOS_PLACA=[["hot-stamping","Hot stamping"],["emboss","Emboss"],["deboss","Deboss"],["hibrida","Híbrida"]];
+const nombreTipos=l=>(l||[]).map(t=>(TIPOS_PLACA.find(x=>x[0]===t)||[0,t])[1]).join(" + ");
+const resumenModelos=r=>(r.modelos||[]).map(m=>`${[m.consecutivo,m.producto].filter(Boolean).join(" ")} (${nombreTipos(m.tipos)})`).join(" / ");
+const PLANOS={}; // PDF de cada plano, solo en pantalla (el original queda guardado en la base)
+const guardarPlano=async(folio,orden,a)=>{await window.eticomSol("et_guardar_plano",{p_folio:folio,p_orden:orden,p_nombre:a.name,p_contenido:await aBase64(a)});PLANOS[folio+"|"+orden]=a};
+const leerPlano=async(folio,orden)=>{const k=folio+"|"+orden;
+  if(!PLANOS[k]){const x=await window.eticomLeer("et_leer_plano",{p_folio:folio,p_orden:orden});
+    if(x)PLANOS[k]=new File([Uint8Array.from(atob(x.contenido),c=>c.charCodeAt(0))],x.nombre,{type:"application/pdf"})}
+  return PLANOS[k]};
+const diaHabil=n=>{const d=new Date();let k=0;while(k<n){d.setDate(d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)k++}return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,"0")).join("-")};
+// Clientes que ya aparecen en las listas de herramental, para elegir uno o escribir uno nuevo
+const clientesConocidos=()=>{const s=new Set();
+  for(const c of ALLCATS){const i=c.headers.findIndex(h=>/^cliente$/i.test(h.trim()));if(i<0)continue;
+    for(const t of tools(c)){const v=String(t.vals[i]||"").trim();if(v)s.add(v)}}
+  return [...s]};
+const kvPlaca=r=>[["Lista",catLabel(r.cat)],["Cliente",r.cliente],["Vendedor",r.vendedor],
+  ...(r.modelos||[]).flatMap(m=>[[`Modelo ${m.orden}`,[m.producto,m.consecutivo].filter(Boolean).join(" · ")],[`Modelo ${m.orden}: tipo de placa`,nombreTipos(m.tipos)],...(m.numero?[[`Modelo ${m.orden}: número de placa`,m.numero]]:[])]),
+  [r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"—"],["Pedido",r.pedido?.no||"—"],
+  ["Promesa de envío del proveedor",fdia(prometido(r))],["Registro en lista",r.toolRef?registroEnLista(r):"—"]];
+// Lo que se puede leer del plano mecánico (producto, consecutivo y tipos de placa); solo es una sugerencia que se revisa en pantalla
+async function leerDelPlano(a){
+  const nombre=a.name.replace(/\.pdf$/i,"");let texto="";
+  try{texto=(await leerCorreo(a)).texto||""}catch(e){}
+  const t=texto.replace(/\s+/g," "),g=re=>(t.match(re)||[])[1]?.trim()||"";
+  const cons=((nombre.match(/^\s*(\d{6}\s?\d{2}(?:-\d{2})?)/)||t.match(/Consecutivo:?\s*(\d{6}\s?\d{2}(?:-\d{2})?)/)||[])[1]||"").replace(/^(\d{6})(\d{2})/,"$1 $2");
+  let producto=g(/Producto:\s*(.+?)\s+(?:Material|Fecha|Medida|Acabado|Tipo|Cliente|Solicitud|Dise)/i);
+  if(/:/.test(producto))producto=""; // el PDF a veces entrega primero las etiquetas y después los valores: no se adivina
+  const tt=(g(/Tipo de Placa:\s*(.+?)\s+(?:No\.|Tipo|Material|Medida|Fecha|Acabado|Cliente|Producto|Dise)/i)+" "+nombre).toLowerCase(),tipos=[];
+  if(/hot/.test(tt))tipos.push("hot-stamping");if(/emboss/.test(tt))tipos.push("emboss");if(/deboss/.test(tt))tipos.push("deboss");if(/h[ií]brid/.test(tt))tipos.push("hibrida");
+  return {producto,consecutivo:cons,tipos};
+}
+async function openSolPlaca(){
+  const fm0=await myName(),listas=ALLCATS.filter(c=>c.sec==="hot-stamping"),provs=proveedoresDe("Hot stamping / embosado");
+  const clientes=[...new Set([...clientesConocidos(),...Object.values(SOL).map(r=>r.cliente).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,"es"));
+  $("#nh").textContent="Nueva solicitud de cotización · Placas";
+  $("#nb").innerHTML=`<form class="form" id="sf" autocomplete="off">
+   <div class="sec-t">Placas solicitadas</div>
+   <label>Lista donde se registrarán<select name="lista" required>${listas.map(c=>`<option value="${c.id}">${esc(c.label)} · ${esc(c.plant)}</option>`).join("")}</select></label>
+   <div class="w" id="modelos"></div>
+   <div class="w"><button type="button" class="btn s" id="addm">+ Agregar otro modelo de etiqueta</button></div>
+   <div class="sec-t">Cliente y proveedor</div>
+   <label>Cliente<input name="cliente" list="dlCli" required placeholder="Elige uno de la lista o escribe uno nuevo"></label><datalist id="dlCli">${clientes.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+   <label>Vendedor<select name="vendedor" required><option value="">Elige…</option>${vendedores().filter(v=>v.activo!==false).map(v=>`<option>${esc(v.nombre)}</option>`).join("")}</select></label>
+   <div class="w"><b style="font-size:13px">Proveedores a cotizar</b> <span class="hint">elige uno o varios</span><div class="chks">${provs.map(x=>`<label class="chk"><input type="checkbox" name="prov" value="${esc(x.nombre)}" ${provs.length===1?"checked":""}>${esc(x.nombre)}</label>`).join("")||'<span class="hint">No hay proveedores de hot stamping / embosado. Agrégalos en Proveedores.</span>'}</div></div>
+   <label class="w">Notas<textarea name="notas" rows="2"></textarea></label>
+   ${firmaField(fm0)}</form><p class="err" id="serr2"></p>`;
+  $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="ssave">Enviar a cotización</button>`;
+  const f=$("#sf"),caja=$("#modelos"),err=m=>$("#serr2").textContent=m;
+  const aplicarHib=()=>caja.querySelectorAll('[data-t="hibrida"]').forEach(i=>{const ver=f.lista.value==="hs-mo";i.closest("label").style.display=ver?"":"none";if(!ver)i.checked=false});
+  const numerar=()=>[...caja.children].forEach((d,i)=>d.querySelector(".mn").textContent=i+1);
+  const nuevoModelo=()=>{const d=document.createElement("div");d.style.cssText="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;display:grid;gap:10px";
+    d.innerHTML=`<b style="font-size:13px">Modelo de etiqueta <span class="mn"></span></b>
+     <label>Plano mecánico (PDF)<input type="file" accept=".pdf,application/pdf" data-p="plano" style="font-size:13px"><small data-p="leido" style="color:var(--muted);overflow-wrap:anywhere"></small></label>
+     <label>Producto<input data-p="producto"></label>
+     <label>Consecutivo del plano<input data-p="consecutivo" placeholder="Ej. 171126 11 (déjalo vacío si no tiene)"></label>
+     <div><small>Tipo de placa (viene en el plano)</small><div class="chks">${TIPOS_PLACA.map(([k,l])=>`<label class="chk"><input type="checkbox" data-t="${k}">${l}</label>`).join("")}</div></div>
+     <div class="quitar"><button type="button" class="btn s" data-quitar>Quitar este modelo</button></div>`;
+    caja.appendChild(d);
+    d.querySelector("[data-quitar]").onclick=()=>{d.remove();numerar();quitares()};
+    d.querySelector('[data-p="plano"]').onchange=async e=>{const a=e.target.files[0];if(!a)return;
+      if(!/\.pdf$/i.test(a.name)){e.target.value="";return err("El plano debe ser un PDF.")}
+      err("");const out=d.querySelector('[data-p="leido"]');out.textContent="Leyendo el plano…";
+      const x=await leerDelPlano(a),p=d.querySelector('[data-p="producto"]'),c=d.querySelector('[data-p="consecutivo"]');
+      if(x.producto&&!p.value.trim())p.value=x.producto;if(x.consecutivo&&!c.value.trim())c.value=x.consecutivo;
+      for(const k of x.tipos){const i=d.querySelector(`[data-t="${k}"]`);if(i&&i.closest("label").style.display!=="none")i.checked=true}
+      out.textContent="✓ "+a.name+(x.producto||x.consecutivo||x.tipos.length?" · se leyó del plano: revisa que esté bien.":" · no pude leer datos del plano: captúralos.")};
+    aplicarHib();numerar();quitares()};
+  const quitares=()=>caja.querySelectorAll(".quitar").forEach((q,i)=>q.style.display=i?"":"none");
+  f.lista.onchange=aplicarHib;
+  $("#addm").onclick=()=>nuevoModelo();nuevoModelo();
+  $("#ssave").onclick=async()=>{err("");
+    const modelos=[...caja.children].map(d=>({plano:d.querySelector('[data-p="plano"]').files[0],producto:d.querySelector('[data-p="producto"]').value.trim(),consecutivo:d.querySelector('[data-p="consecutivo"]').value.trim(),tipos:[...d.querySelectorAll("[data-t]:checked")].map(i=>i.dataset.t)}));
+    for(const [i,m] of modelos.entries()){
+      if(!m.plano)return err(`Falta el plano mecánico del modelo ${i+1}.`);
+      if(!m.producto)return err(`Falta el producto del modelo ${i+1}.`);
+      if(!m.tipos.length)return err(`Elige el tipo de placa del modelo ${i+1}.`)}
+    if(!f.cliente.value.trim())return err("Falta capturar: Cliente.");
+    if(!f.vendedor.value)return err("Falta capturar: Vendedor.");
+    const proveedores=[...f.querySelectorAll('[name="prov"]:checked')].map(i=>i.value);
+    if(!proveedores.length)return err("Elige al menos un proveedor.");
+    lsSet("firma",f.firma.value.trim());
+    const boton=$("#ssave");boton.disabled=true;
+    let folio;
+    try{({folio}=await window.eticomSol("et_crear_solicitud_placa",{p_datos:{lista:f.lista.value,cliente:f.cliente.value.trim(),vendedor:f.vendedor.value,proveedores,notas:f.notas.value.trim(),modelos:modelos.map(m=>({producto:m.producto,consecutivo:m.consecutivo,tipos:m.tipos}))}}))}
+    catch(e){boton.disabled=false;return err("No se pudo guardar: "+(e?.message||"sin permiso"))}
+    for(const [i,m] of modelos.entries()){try{await guardarPlano(folio,i+1,m.plano)}catch(x){toast(`La solicitud se registró, pero el plano del modelo ${i+1} no se guardó: cancélala y captúrala de nuevo.`)}}
+    $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada`)};
+  $("#dlgNew").showModal();
+}
+const tablaHtml=f=>{const td="border:1px solid #d0d3dc;padding:4px 12px";return `<table style="border-collapse:collapse;font-size:11pt">${f.filter(v=>v[1]!==""&&v[1]!=null).map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table>`};
+const datosModelos=r=>(r.modelos||[]).flatMap(m=>[[`Modelo ${m.orden}`,[m.consecutivo,m.producto].filter(Boolean).join(" · ")],[`Modelo ${m.orden}: tipo de placa`,nombreTipos(m.tipos)]]);
+const asuntoModelos=r=>(r.modelos||[]).map(m=>m.consecutivo||m.producto).join(" / ");
+const planosDe=async r=>{const l=[];for(const m of r.modelos||[]){const a=await leerPlano(r.folio,m.orden);if(!a)throw new Error(`No encuentro el plano del modelo ${m.orden}: cancela la solicitud y captúrala de nuevo con su plano.`);l.push([a.name,a])}return l};
+const pieCorreo=()=>`<p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p>`;
+const cuerpoCorreo=dentro=>`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p>${dentro}${pieCorreo()}</body></html>`;
+// Correo de cotización de placas: solo al proveedor, con el plano mecánico de cada modelo
+async function makeCorreosPlaca(r){
+  const adjuntos=await planosDe(r),plural=r.modelos.length>1;
+  const html=cuerpoCorreo(`<p>Favor de cotizar ${plural?"las siguientes placas":"la siguiente placa"}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],...datosModelos(r)])}<p>Quedamos atentos a sus comentarios. Gracias.</p>`);
+  const salida=[];
+  for(const prov of r.proveedores||[])salida.push(await borradorEml(r,prov,`COTIZACIÓN ${asuntoModelos(r)} · ${r.folio}`,html,adjuntos,"Correo"));
+  return salida;
+}
+// Correo que confirma el pedido de placas (sin adjuntos): fabricación y envío según la cotización
+async function makeConfirmacionPlaca(r,p){
+  if(!p.numero)throw new Error("Captura el número de cotización del proveedor: va en la confirmación.");
+  const plural=r.modelos.length>1,fecha=p.entrega?new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}):"";
+  const html=cuerpoCorreo(`<p>Gracias. Favor de proceder con la fabricación y el envío ${plural?"de las placas":"de la placa"}, según su cotización ID ${esc(p.numero)}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",p.numero],...datosModelos(r),["Precio cotizado",`${p.precio} ${p.moneda}`],["Promesa de envío",fecha]])}<p>Quedamos atentos a su confirmación. Gracias.</p>`);
+  return borradorEml(r,p.prov,`PEDIDO ${asuntoModelos(r)} · COTIZACIÓN ID ${p.numero} · ${r.folio}`,html,[],"Pedido");
+}
+async function makeCancelacionPlaca(r){
+  const elegida=(r.cots||[]).find(c=>c.elegida),cot=elegida||(r.cots||[])[0],provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
+  const pedido=!!(elegida||r.pedido)||["Pedido enviado","Trabajando herramental"].includes(r.status);
+  const html=cuerpoCorreo(`<p>${pedido?"Les pedimos <b>cancelar el siguiente pedido</b> y detener su fabricación.":"Les informamos que <b>se cancela</b> la siguiente solicitud de cotización. Favor de no proceder con ella."}</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",cot?.numero],...(pedido?[["Pedido ETICOM",r.pedido?.no],["Precio cotizado",elegida?`${elegida.precio} ${elegida.moneda}`:""]]:[]),...datosModelos(r)])}<p>${pedido?"Favor de confirmarnos por este medio que la cancelación fue exitosa y que no genera ningún cargo. Gracias.":"Favor de confirmar de enterados. Gracias."}</p>`);
+  const adjuntos=await planosDe(r).catch(()=>[]),salida=[];
+  for(const prov of provs)salida.push(await borradorEml(r,prov,`CANCELACIÓN DE ${pedido?"PEDIDO":"SOLICITUD"} ${asuntoModelos(r)}${cot?.numero?` · COTIZACIÓN ID ${cot.numero}`:""} · ${r.folio}`,html,adjuntos,"Cancelacion"));
+  return salida;
+}
 async function openSol(id){
   const r={...SOL[id]};if(!r.folio)return;const fm0=await myName();
   $("#th3").textContent=`${r.folio} · ${r.status}`;
-  const kv=[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),...(r.grabado?[["Número grabado en la herramienta",r.grabado]]:[]),["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?registroEnLista(r):"—"]];
+  const kv=r.herr==="placas"?kvPlaca(r):[["Lista",catLabel(r.cat)],["Sistema",r.sistema],["Medida (eje × desarrollo)",`${r.eje} X ${r.des} mm`],["Forma",r.forma],["Esquinas",r.esq],["Flecha",r.flecha],["Nivel de corte",r.nivel],["Material",r.material],["Cavidades eje × desarrollo",`${r.cavEje} × ${r.cavDes}`],["Dientes",r.dientes],["Separación",r.sepEje!=null?`al eje ${r.sepEje} · al desarrollo ${r.sep} mm`:r.sep!=null?r.sep.toFixed(2)+" mm":"—"],["Tipo de suaje",r.tipoSuaje],["Acabado",r.acabado],["Aplicación",r.aplicacion],["Cliente",r.cliente],["Vendedor",r.vendedor],[r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}${r.cot.entrega?" · entrega "+r.cot.entrega:""}`:"—"],["Pedido",r.pedido?.no||r.oc||"—"],...(r.pedidoProv?[["Pedido del proveedor",r.pedidoProv]]:[]),...(r.serie?[["Número de serie del suaje",r.serie]]:[]),...(r.grabado?[["Número grabado en la herramienta",r.grabado]]:[]),["Entrega esperada",fdia(prometido(r))],["Registro en lista",r.toolRef?registroEnLista(r):"—"]];
   if(r.rep){const [cat,toolNo]=r.rep.herramienta.split("__");
     kv.splice(0,0,["Trabajo",r.rep.tipo==="Rechazo"?"Rechazo":"Reposición / reafilado"],["Número grabado en la placa",r.rep.grabado],["Causa",r.rep.causa],["¿Se terminó la producción?",r.rep.terminada?"Sí":"No"],...(r.rep.terminada?[]:[["Pedido que se corría",r.rep.pedido],["Cliente que se corría",r.rep.cliente]]),["Herramienta",registroEnLista({cat,toolNo})]);}
   const st=r.status,fabricando=st==="Pedido enviado"||st==="Trabajando herramental",pendiente=st==="Cancelación pendiente",cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
@@ -1056,12 +1176,12 @@ async function openSol(id){
     ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio (sin envío)<input data-c="precio" inputmode="decimal" size="9" value="${esc(c.precio||"")}"></label>
-      <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label><label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>
+      <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label>${r.herr==="placas"?`<label>Promesa de envío del proveedor<input type="date" data-c="promesa" value="${esc(r.promesa||diaHabil(1))}"></label>`:`<label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>`}
       <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio||"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Tú pediste</th><th>Ellos cotizan</th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td></tr>`).join("")}</tbody></table>${COTEJOS[id].nota?`<p style="margin:0 0 12px;font-size:13px"><b>Nota del proveedor:</b> ${esc(COTEJOS[id].nota)}</p>`:""}`:""}
-   ${!TRAZABLES.includes(r.forma)&&!r.rep?`<p style="margin:6px 0 12px;font-size:13px"><b>Trazo de suaje:</b> <span id="disnom">Buscando…</span></p>`:""}
+   ${r.herr!=="placas"&&!TRAZABLES.includes(r.forma)&&!r.rep?`<p style="margin:6px 0 12px;font-size:13px"><b>Trazo de suaje:</b> <span id="disnom">Buscando…</span></p>`:""}
    ${st==="Pedido enviado"&&elegida&&!elegida.numero?`<div class="form" style="margin-bottom:10px"><label>No. de cotización del proveedor<input id="numcot" value="${esc(elegida.numero||"")}"></label></div>`:""}`;
   $("#tbody").innerHTML=`<div class="kv">${kv.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v||"—")}</b></div>`).join("")}</div>
    ${bloque}
@@ -1071,7 +1191,7 @@ async function openSol(id){
     
     <label class="w">Comentario<input name="cm" placeholder="Opcional"></label>${firmaField(fm0)}</form><p class="err" id="aerr"></p>
    <b style="font-size:13px">Historial</b><ul class="log">${(r.log||[]).slice().reverse().map(l=>`<li>${esc(fdate(l.t))} · ${esc(l.a.replace(/^(Entrada a Eticom): (\S+) No\. \S+/,(x,a,lista)=>`${a}: ${catLabel(lista)}`))}${l.n?" — "+esc(l.n):""}${l.firma?" · "+esc(l.firma):""}</li>`).join("")}</ul>`;
-  $("#tfoot").innerHTML=`${cotizando||fabricando?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">${fabricando?"Cancelar pedido":"Cancelar solicitud"}</button>`:""}${pendiente&&window.eticomPerfil==="administrador"?`<button class="btn s" id="nolib" style="margin-right:auto">No se pudo cancelar</button><button class="btn p" id="lib">Liberar cancelación</button>`:""}${pendiente?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button>${r.rep?"":`<button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`}`:""}${cotizando?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${TRAZABLES.includes(r.forma)&&!r.rep?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">${!r.rep?"Preparar correo":r.rep.tipo==="Rechazo"?"Preparar aviso":"Preparar correos"}</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
+  $("#tfoot").innerHTML=`${cotizando||fabricando?`<button class="btn s" id="scan" style="margin-right:auto;color:var(--err)">${fabricando?"Cancelar pedido":"Cancelar solicitud"}</button>`:""}${pendiente&&window.eticomPerfil==="administrador"?`<button class="btn s" id="nolib" style="margin-right:auto">No se pudo cancelar</button><button class="btn p" id="lib">Liberar cancelación</button>`:""}${pendiente?`<button class="btn s" id="ccan">Correo de cancelación</button>`:""}<button class="btn s" data-close>Cerrar</button>${st==="Cancelada"?`<button class="btn s" id="ccan">Correo de cancelación</button>${r.rep||r.herr==="placas"?"":`<button class="btn p" id="copiar">Copiar a una solicitud nueva</button>`}`:""}${cotizando&&r.herr!=="placas"?`<button class="btn s xbtn" data-exp="sol-pdf" id="spdf">PDF de solicitud</button>`:""}${r.herr!=="placas"&&TRAZABLES.includes(r.forma)&&!r.rep?`<button class="btn d" id="strz">Ver trazo</button>`:""}${st==="En cotización"?`<button class="btn p" id="smail">${!r.rep?"Preparar correo":r.rep.tipo==="Rechazo"?"Preparar aviso":"Preparar correos"}</button>`:""}${st==="Pedido enviado"&&elegida?`<button class="btn s" id="cmail">Correo de confirmación</button>`:""}${st==="En tránsito"?`<button class="btn p" id="sent">Registrar entrada</button>`:""}`;
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
@@ -1116,6 +1236,7 @@ async function openSol(id){
   if($("#strz"))$("#strz").onclick=()=>bajarTrazo(r,m=>$("#aerr").textContent=m);
   if($("#disnom"))leerTrazo(r.folio).then(a=>{if($("#disnom"))$("#disnom").textContent=a?"✓ "+a.name:"Esta solicitud no tiene trazo guardado."}).catch(()=>{});
   if($("#smail"))$("#smail").onclick=async e=>{e.target.disabled=true;$("#aerr").textContent="Preparando correo…";
+    if(r.herr==="placas"){try{const dl=await window.claude.use("downloads"),l=await makeCorreosPlaca(r);for(const c of l)await dl.save({filename:c.nombre,data:c.data});const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false;return}
     if(r.rep){try{$("#aerr").textContent=await bajarReposicion(r)}catch(x){$("#aerr").textContent=x?.message||String(x)}e.target.disabled=false;return}
     try{const dl=await window.claude.use("downloads"),l=await makeCorreos(r,TRAZABLES.includes(r.forma)?null:await leerTrazo(r.folio));for(const c of l)await dl.save({filename:c.nombre,data:c.data});
       const sin=l.filter(c=>c.sinCorreo).map(c=>c.prov);$("#aerr").textContent="Borrador descargado. Ábrelo para revisarlo y enviarlo en Outlook."+(sin.length?" Sin correo capturado: "+sin.join(", ")+".":"")}
@@ -1132,15 +1253,15 @@ async function openSol(id){
       const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
       if(etapa==="cot"){
         const det=buscarDatosProveedor(texto,c.adjuntos.concat(entrada.name||"").join(" "));
-        const precioDet=det.herramienta??det.total,p=precioDet?{precio:String(precioDet),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
+        const precioDet=r.herr==="placas"?det.total:(det.herramienta??det.total),p=precioDet?{precio:String(precioDet),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
-        COTEJOS[id]=cotejarCotizacion(texto,r);
+        if(r.herr!=="placas")COTEJOS[id]=cotejarCotizacion(texto,r);
         const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
         const previa=cots[0];
-        if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||num||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida"))return;
-        await window.eticomSol("et_guardar_detalle_cotizacion",{p_folio:r.folio,p_precio_herramienta:det.herramienta,p_flete:det.flete,p_vigencia:det.vigencia||null});
+        if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||(r.herr==="placas"?(texto.match(/\bID\s*:?\s*(\d{3,})/i)||[])[1]:num)||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:p?.moneda||"USD",p_nota:nota},"Cotización recibida"))return;
+        if(r.herr!=="placas")await window.eticomSol("et_guardar_detalle_cotizacion",{p_folio:r.folio,p_precio_herramienta:det.herramienta,p_flete:det.flete,p_vigencia:det.vigencia||null});
         await openSol(id);$("#aerr").textContent=sinArchivo;return;
       }
       if(etapa==="conf"){const det=buscarDatosProveedor(texto,c.adjuntos.join(" "));
@@ -1159,11 +1280,12 @@ async function openSol(id){
     if(input)input.onchange=()=>{if(input.files[0])llegoCorreo(input.files[0],k)};else z.onclick=cerrada;
   });
   if($("#leer"))$("#leer").onclick=()=>{const t=$("#pegado").value.trim();if(t)llegoCorreo(t,activa)};  // Lo capturado en pantalla, para no perder cambios sin confirmar
-  const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio"),moneda:v("moneda"),numero:v("numero")}});
+  const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio"),moneda:v("moneda"),numero:v("numero"),promesa:d.querySelector('[data-c="promesa"]')?.value||""}});
   $("#tbody").querySelectorAll("[data-elegir]").forEach(b=>b.onclick=()=>{const i=+b.dataset.elegir,l=leidas(),c=l[i],n=parseFloat(c.precio.replace(/,/g,""));
     if(!c.prov)return $("#aerr").textContent="Elige el proveedor de esa cotización.";
     if(!(n>0))return $("#aerr").textContent="Captura el precio.";
     if(!c.numero)return $("#aerr").textContent="Captura el número de cotización del proveedor: va en la confirmación.";
+    if(r.herr==="placas"&&!c.promesa)return $("#aerr").textContent="Captura la promesa de envío del proveedor.";
     confirmarPedido(b,c,n)});
   const descargar=async correo=>{const dl=await window.claude.use("downloads");await dl.save({filename:correo.nombre,data:correo.data})};
   const avisoCorreo=x=>"Borrador de confirmación descargado: ábrelo para revisarlo y enviarlo en Outlook."+(x.sinCorreo?" Falta capturar el correo de "+x.prov+".":"");
@@ -1171,17 +1293,23 @@ async function openSol(id){
   async function confirmarPedido(boton,c,precio){
     boton.disabled=true;
     try{
-      const correo=await makeConfirmacion(r,{prov:c.prov,precio:c.precio,moneda:c.moneda,numero:c.numero,entrega:entregaEsperada()});
-      if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||""},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
+      const correo=await (r.herr==="placas"?makeConfirmacionPlaca:makeConfirmacion)(r,{prov:c.prov,precio:c.precio,moneda:c.moneda,numero:c.numero,entrega:r.herr==="placas"?c.promesa:entregaEsperada()});
+      if(!await commit("et_confirmar_pedido",{p_cotizacion:c.id,p_proveedor:c.prov,p_precio:precio,p_moneda:c.moneda,p_numero:c.numero||"",...(r.herr==="placas"?{p_promesa:c.promesa}:{})},`Pedido confirmado a ${c.prov}`)){boton.disabled=false;return}
       await descargar(correo);await openSol(id);$("#aerr").textContent=avisoCorreo(correo);
     }catch(x){boton.disabled=false;$("#aerr").textContent="No se pudo confirmar: "+(x?.message||x)}
   }
-  if($("#cmail"))$("#cmail").onclick=async()=>{try{const numero=$("#numcot")?$("#numcot").value.trim():elegida.numero;const x=await makeConfirmacion(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero,entrega:r.promesa||entregaEsperada()});
+  if($("#cmail"))$("#cmail").onclick=async()=>{try{const numero=$("#numcot")?$("#numcot").value.trim():elegida.numero;const x=await (r.herr==="placas"?makeConfirmacionPlaca:makeConfirmacion)(r,{prov:elegida.prov,precio:elegida.precio,moneda:elegida.moneda,numero,entrega:r.promesa||entregaEsperada()});
       if($("#numcot")&&x&&numero!==(elegida.numero||""))await window.eticomSol("et_guardar_numero_cotizacion",{p_folio:r.folio,p_numero:numero});
       await descargar(x);$("#aerr").textContent=avisoCorreo(x)}catch(x){$("#aerr").textContent=x?.message||String(x)}};
   if($("#gadd"))$("#gadd").onclick=()=>{const num=$("#gnum").value.trim();if(!num)return $("#aerr").textContent="Escribe el número de guía.";
     guardarGuia(num,$("#gcar").value,$("#gtramo").value)};
   if($("#sent"))$("#sent").onclick=async()=>{const firma=fir();if(!firma)return;
+    if(r.herr==="placas"){$("#dlgTool").close();$("#nh").textContent=`Registrar entrada · ${r.folio}`;
+      $("#nb").innerHTML=`<p style="margin-top:0">Llegó${r.modelos.length>1?"ron las placas":" la placa"} de esta solicitud. Al registrar la entrada se agrega${r.modelos.length>1?"n":""} a <b>${esc(catLabel(r.cat))}</b> como Disponible${r.modelos.length>1?"s":""}:</p><ul>${r.modelos.map(m=>`<li><b>${esc(m.numero)}</b> · ${esc(m.producto)}${m.consecutivo?" · "+esc(m.consecutivo):""} · ${esc(nombreTipos(m.tipos))}</li>`).join("")}</ul><p class="err" id="nerr"></p>`;
+      $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="save">Registrar entrada</button>`;
+      $("#save").onclick=async()=>{$("#save").disabled=true;try{await window.eticomSol("et_entrada_placas",{p_id:r._id,p_version:r._version})}catch(e){$("#save").disabled=false;return $("#nerr").textContent="No se pudo registrar: "+(e?.message||"sin permiso")}
+        $("#dlgNew").close();renderComp();render();toast(`${r.folio}: Disponible`)};
+      $("#dlgNew").showModal();return}
     if(r.rep){$("#dlgTool").close();$("#nh").textContent=`Registrar entrada · ${r.folio}`;
       $("#nb").innerHTML=`<p style="margin-top:0">${r.rep.tipo==="Rechazo"?"Rechazo":"Reposición / reafilado"}. La misma herramienta vuelve a <b>Disponible</b>.</p><form class="form" id="nform" autocomplete="off"><label class="w">Número grabado en la placa (cámbialo solo si el proveedor lo cambió)<input name="serie" required value="${esc(r.rep.grabado)}"></label></form><p class="err" id="nerr"></p>`;
       $("#nf").innerHTML=`<button class="btn s" data-close>Cancelar</button><button class="btn p" id="save">Registrar entrada</button>`;

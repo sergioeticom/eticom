@@ -318,7 +318,8 @@
       guias: s.guias.map(g => ({ id: g.id, num: g.numero, carrier: g.paqueteria || "Otra", tramo: g.tramo, estado: g.estado, t: ms(g.creado_en) })),
       archivos: s.archivos.filter(a => a.clase === "adjunto"), correos: s.archivos.filter(a => a.clase === "correo"),
       toolNo: s.numero_registro, toolRef: s.numero_registro ? `${s.lista_registro}__${s.numero_registro}` : undefined,
-      created: ms(s.creado_en), log
+      created: ms(s.creado_en), log,
+      herr: s.herramental, modelos: (s.modelos || []).map(m => ({ orden: m.orden, producto: m.producto, consecutivo: m.consecutivo || "", numero: m.numero_placa || "", plano: m.plano || "", tipos: m.tipos }))
     };
   }
 
