@@ -60,7 +60,6 @@
     const d = ventana(OPCIONES[catalogo], `<div data-lista></div>
       <form class="form" autocomplete="off" style="margin-top:18px"><div class="sec-t" data-titulo>Agregar</div>
         <label>Nombre<input name="nombre" maxlength="80" required></label>
-        <label class="w">Correo (uno por renglón) · quienes son de Ingeniería reciben las solicitudes<textarea name="correos" rows="2" placeholder="nombre@eticom.com.mx"></textarea></label>
         <label>Estado<select name="activo"><option value="1">Activo</option><option value="">Inactivo</option></select></label>
         <div style="display:flex;gap:8px"><button class="btn p">Guardar</button><button type="button" class="btn s" data-nuevo>Limpiar</button></div></form>`);
     const lista = d.querySelector("[data-lista]"), form = d.querySelector("form"), titulo = d.querySelector("[data-titulo]");
