@@ -1063,9 +1063,9 @@ const TIPOS_PLACA=[["hot-stamping","Hot stamping"],["emboss","Emboss"],["deboss"
 const nombreTipos=l=>(l||[]).map(t=>(TIPOS_PLACA.find(x=>x[0]===t)||[0,t])[1]).join(" + ");
 const resumenModelos=r=>(r.modelos||[]).map(m=>`${[m.consecutivo,m.producto].filter(Boolean).join(" ")} (${nombreTipos(m.tipos)})`).join(" / ");
 const PLANOS={}; // PDF de cada plano, solo en pantalla (el original queda guardado en la base)
-const guardarPlano=async(folio,orden,a)=>{await window.eticomSol("et_guardar_plano",{p_folio:folio,p_orden:orden,p_nombre:a.name,p_contenido:await aBase64(a)});PLANOS[folio+"|"+orden]=a};
-const leerPlano=async(folio,orden)=>{const k=folio+"|"+orden;
-  if(!PLANOS[k]){const x=await window.eticomLeer("et_leer_plano",{p_folio:folio,p_orden:orden});
+const guardarPlano=async(folio,orden,plano,a)=>{await window.eticomSol("et_guardar_plano",{p_folio:folio,p_orden:orden,p_plano:plano,p_nombre:a.name,p_contenido:await aBase64(a)});PLANOS[folio+"|"+orden+"|"+plano]=a};
+const leerPlano=async(folio,orden,plano)=>{const k=folio+"|"+orden+"|"+plano;
+  if(!PLANOS[k]){const x=await window.eticomLeer("et_leer_plano",{p_folio:folio,p_orden:orden,p_plano:plano});
     if(x)PLANOS[k]=new File([Uint8Array.from(atob(x.contenido),c=>c.charCodeAt(0))],x.nombre,{type:"application/pdf"})}
   return PLANOS[k]};
 const diaHabil=n=>{const d=new Date();let k=0;while(k<n){d.setDate(d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)k++}return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,"0")).join("-")};
@@ -1075,7 +1075,7 @@ const clientesConocidos=()=>{const s=new Set();
     for(const t of tools(c)){const v=String(t.vals[i]||"").trim();if(v)s.add(v)}}
   return [...s]};
 const kvPlaca=r=>[["Lista",catLabel(r.cat)],["Cliente",r.cliente],["Vendedor",r.vendedor],
-  ...(r.modelos||[]).flatMap(m=>[[`Modelo ${m.orden}`,[m.producto,m.consecutivo].filter(Boolean).join(" · ")],[`Modelo ${m.orden}: tipo de placa`,nombreTipos(m.tipos)],...(m.numero?[[`Modelo ${m.orden}: número de placa`,m.numero]]:[])]),
+  ...(r.modelos||[]).flatMap(m=>[[`Modelo ${m.orden}`,[m.producto,m.consecutivo].filter(Boolean).join(" · ")],[`Modelo ${m.orden}: tipo de placa`,nombreTipos(m.tipos)],[`Modelo ${m.orden}: planos (${(m.planos||[]).length})`,(m.planos||[]).join(" / ")],...(m.numero?[[`Modelo ${m.orden}: número de placa`,m.numero]]:[])]),
   [r.proveedores?.length>1&&!r.cot?"Proveedores":"Proveedor",r.proveedor],["Cotización",r.cot?`${r.cot.precio} ${r.cot.moneda}`:"—"],["Pedido",r.pedido?.no||"—"],
   ["Promesa de envío del proveedor",fdia(prometido(r))],["Registro en lista",r.toolRef?registroEnLista(r):"—"]];
 // Lo que se puede leer del plano mecánico (producto, consecutivo y tipos de placa); solo es una sugerencia que se revisa en pantalla
@@ -1111,15 +1111,21 @@ async function openSolPlaca(){
   const numerar=()=>[...caja.children].forEach((d,i)=>d.querySelector(".mn").textContent=i+1);
   const nuevoModelo=()=>{const d=document.createElement("div");d.style.cssText="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;display:grid;gap:10px";
     d.innerHTML=`<b style="font-size:13px">Modelo de etiqueta <span class="mn"></span></b>
-     <label>Plano mecánico (PDF)<input type="file" accept=".pdf,application/pdf" data-p="plano" style="font-size:13px"><small data-p="leido" style="color:var(--muted);overflow-wrap:anywhere"></small></label>
+     <div><label>Planos mecánicos (PDF) <small>un plano por cada placa de esta etiqueta, hasta 3</small><input type="file" accept=".pdf,application/pdf" data-p="plano" style="font-size:13px"></label><div data-p="lista" style="display:grid;gap:4px;margin-top:6px"></div><small data-p="leido" style="color:var(--muted);overflow-wrap:anywhere"></small></div>
      <label>Producto<input data-p="producto"></label>
      <label>Consecutivo del plano<input data-p="consecutivo" placeholder="Ej. 171126 11 (déjalo vacío si no tiene)"></label>
      <div><small>Tipo de placa (viene en el plano)</small><div class="chks">${TIPOS_PLACA.map(([k,l])=>`<label class="chk"><input type="checkbox" data-t="${k}">${l}</label>`).join("")}</div></div>
      <div class="quitar"><button type="button" class="btn s" data-quitar>Quitar este modelo</button></div>`;
     caja.appendChild(d);
     d.querySelector("[data-quitar]").onclick=()=>{d.remove();numerar();quitares()};
-    d.querySelector('[data-p="plano"]').onchange=async e=>{const a=e.target.files[0];if(!a)return;
-      if(!/\.pdf$/i.test(a.name)){e.target.value="";return err("El plano debe ser un PDF.")}
+    d._planos=[];
+    const pintar=()=>{const l=d.querySelector('[data-p="lista"]');l.innerHTML=d._planos.map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="overflow-wrap:anywhere">Plano ${i+1}: ${esc(a.name)}</span><button type="button" class="btn s" style="min-height:28px;padding:2px 8px" data-qp="${i}">Quitar</button></div>`).join("");
+      l.querySelectorAll("[data-qp]").forEach(b=>b.onclick=()=>{d._planos.splice(+b.dataset.qp,1);pintar()})};
+    d.querySelector('[data-p="plano"]').onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;
+      if(!/\.pdf$/i.test(a.name)){return err("El plano debe ser un PDF.")}
+      if(d._planos.length>=3)return err("Una etiqueta lleva máximo 3 planos. Si es otra etiqueta, agrégala como otro modelo.");
+      if(d._planos.some(x=>x.name===a.name))return err("Ese plano ya está en la lista.");
+      d._planos.push(a);pintar();
       err("");const out=d.querySelector('[data-p="leido"]');out.textContent="Leyendo el plano…";
       const x=await leerDelPlano(a),p=d.querySelector('[data-p="producto"]'),c=d.querySelector('[data-p="consecutivo"]');
       if(x.producto&&!p.value.trim())p.value=x.producto;if(x.consecutivo&&!c.value.trim())c.value=x.consecutivo;
@@ -1130,9 +1136,9 @@ async function openSolPlaca(){
   f.lista.onchange=aplicarHib;
   $("#addm").onclick=()=>nuevoModelo();nuevoModelo();
   $("#ssave").onclick=async()=>{err("");
-    const modelos=[...caja.children].map(d=>({plano:d.querySelector('[data-p="plano"]').files[0],producto:d.querySelector('[data-p="producto"]').value.trim(),consecutivo:d.querySelector('[data-p="consecutivo"]').value.trim(),tipos:[...d.querySelectorAll("[data-t]:checked")].map(i=>i.dataset.t)}));
+    const modelos=[...caja.children].map(d=>({planos:d._planos,producto:d.querySelector('[data-p="producto"]').value.trim(),consecutivo:d.querySelector('[data-p="consecutivo"]').value.trim(),tipos:[...d.querySelectorAll("[data-t]:checked")].map(i=>i.dataset.t)}));
     for(const [i,m] of modelos.entries()){
-      if(!m.plano)return err(`Falta el plano mecánico del modelo ${i+1}.`);
+      if(!m.planos.length)return err(`Falta el plano mecánico del modelo ${i+1}.`);
       if(!m.producto)return err(`Falta el producto del modelo ${i+1}.`);
       if(!m.tipos.length)return err(`Elige el tipo de placa del modelo ${i+1}.`)}
     if(!f.cliente.value.trim())return err("Falta capturar: Cliente.");
@@ -1144,20 +1150,22 @@ async function openSolPlaca(){
     let folio;
     try{({folio}=await window.eticomSol("et_crear_solicitud_placa",{p_datos:{lista:f.lista.value,cliente:f.cliente.value.trim(),vendedor:f.vendedor.value,proveedores,notas:f.notas.value.trim(),modelos:modelos.map(m=>({producto:m.producto,consecutivo:m.consecutivo,tipos:m.tipos}))}}))}
     catch(e){boton.disabled=false;return err("No se pudo guardar: "+(e?.message||"sin permiso"))}
-    for(const [i,m] of modelos.entries()){try{await guardarPlano(folio,i+1,m.plano)}catch(x){toast(`La solicitud se registró, pero el plano del modelo ${i+1} no se guardó: cancélala y captúrala de nuevo.`)}}
+    for(const [i,m] of modelos.entries())for(const [k,a] of m.planos.entries()){try{await guardarPlano(folio,i+1,k+1,a)}catch(x){toast(`La solicitud se registró, pero el plano ${k+1} del modelo ${i+1} no se guardó: cancélala y captúrala de nuevo.`)}}
     $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada`)};
   $("#dlgNew").showModal();
 }
 const tablaHtml=f=>{const td="border:1px solid #d0d3dc;padding:4px 12px";return `<table style="border-collapse:collapse;font-size:11pt">${f.filter(v=>v[1]!==""&&v[1]!=null).map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table>`};
 const datosModelos=r=>(r.modelos||[]).flatMap(m=>[[`Modelo ${m.orden}`,[m.consecutivo,m.producto].filter(Boolean).join(" · ")],[`Modelo ${m.orden}: tipo de placa`,nombreTipos(m.tipos)]]);
 const asuntoModelos=r=>(r.modelos||[]).map(m=>m.consecutivo||m.producto).join(" / ");
-const planosDe=async r=>{const l=[];for(const m of r.modelos||[]){const a=await leerPlano(r.folio,m.orden);if(!a)throw new Error(`No encuentro el plano del modelo ${m.orden}: cancela la solicitud y captúrala de nuevo con su plano.`);l.push([a.name,a])}return l};
+const planosDe=async r=>{const l=[];for(const m of r.modelos||[])for(let k=1;k<=(m.planos||[]).length;k++){const a=await leerPlano(r.folio,m.orden,k);if(!a)throw new Error(`No encuentro el plano ${k} de la etiqueta ${m.orden}: cancela la solicitud y captúrala de nuevo con sus planos.`);l.push([a.name,a])}return l};
+// Cada etiqueta va en su propia tabla, para que el proveedor vea qué placas son de cuál
+const bloquesModelos=r=>{const n=(r.modelos||[]).length;return (r.modelos||[]).map(m=>`<p style="margin:14px 0 4px"><b>Etiqueta ${m.orden}${n>1?" de "+n:""}: ${esc([m.consecutivo,m.producto].filter(Boolean).join(" · "))}</b> · ${(m.planos||[]).length||1} ${(m.planos||[]).length>1?"placas":"placa"}</p>${tablaHtml([["Tipo de placa",nombreTipos(m.tipos)],["Planos mecánicos",(m.planos||[]).join(" / ")]])}`).join("")};
 const pieCorreo=()=>`<p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p>`;
 const cuerpoCorreo=dentro=>`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p>${dentro}${pieCorreo()}</body></html>`;
 // Correo de cotización de placas: solo al proveedor, con el plano mecánico de cada modelo
 async function makeCorreosPlaca(r){
-  const adjuntos=await planosDe(r),plural=r.modelos.length>1;
-  const html=cuerpoCorreo(`<p>Favor de cotizar ${plural?"las siguientes placas":"la siguiente placa"}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],...datosModelos(r)])}<p>Quedamos atentos a sus comentarios. Gracias.</p>`);
+  const adjuntos=await planosDe(r),plural=adjuntos.length>1;
+  const html=cuerpoCorreo(`<p>Favor de cotizar ${plural?"las siguientes placas en una sola cotización":"la siguiente placa"}${r.modelos.length>1?`, agrupadas por etiqueta (${r.modelos.length} etiquetas)`:""}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio]])}${bloquesModelos(r)}<p>Quedamos atentos a sus comentarios. Gracias.</p>`);
   const salida=[];
   for(const prov of r.proveedores||[])salida.push(await borradorEml(r,prov,`COTIZACIÓN ${asuntoModelos(r)} · ${r.folio}`,html,adjuntos,"Correo"));
   return salida;
@@ -1165,14 +1173,14 @@ async function makeCorreosPlaca(r){
 // Correo que confirma el pedido de placas (sin adjuntos): fabricación y envío según la cotización
 async function makeConfirmacionPlaca(r,p){
   if(!p.numero)throw new Error("Captura el número de cotización del proveedor: va en la confirmación.");
-  const plural=r.modelos.length>1,fecha=p.entrega?new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}):"";
-  const html=cuerpoCorreo(`<p>Gracias. Favor de proceder con la fabricación y el envío ${plural?"de las placas":"de la placa"}, según su cotización ID ${esc(p.numero)}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",p.numero],...datosModelos(r),["Precio cotizado",`${p.precio} ${p.moneda}`],["Promesa de envío",fecha]])}<p>Quedamos atentos a su confirmación. Gracias.</p>`);
+  const plural=r.modelos.reduce((n,m)=>n+(m.planos||[]).length,0)>1,fecha=p.entrega?new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}):"";
+  const html=cuerpoCorreo(`<p>Gracias. Favor de proceder con la fabricación y el envío ${plural?"de las placas":"de la placa"}, según su cotización ID ${esc(p.numero)}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",p.numero],["Precio cotizado",`${p.precio} ${p.moneda}`],["Promesa de envío",fecha]])}${bloquesModelos(r)}<p>Quedamos atentos a su confirmación. Gracias.</p>`);
   return borradorEml(r,p.prov,`PEDIDO ${asuntoModelos(r)} · COTIZACIÓN ID ${p.numero} · ${r.folio}`,html,[],"Pedido");
 }
 async function makeCancelacionPlaca(r){
   const elegida=(r.cots||[]).find(c=>c.elegida),cot=elegida||(r.cots||[])[0],provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
   const pedido=!!(elegida||r.pedido)||["Pedido enviado","Trabajando herramental"].includes(r.status);
-  const html=cuerpoCorreo(`<p>${pedido?"Les pedimos <b>cancelar el siguiente pedido</b> y detener su fabricación.":"Les informamos que <b>se cancela</b> la siguiente solicitud de cotización. Favor de no proceder con ella."}</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",cot?.numero],...(pedido?[["Pedido ETICOM",r.pedido?.no],["Precio cotizado",elegida?`${elegida.precio} ${elegida.moneda}`:""]]:[]),...datosModelos(r)])}<p>${pedido?"Favor de confirmarnos por este medio que la cancelación fue exitosa y que no genera ningún cargo. Gracias.":"Favor de confirmar de enterados. Gracias."}</p>`);
+  const html=cuerpoCorreo(`<p>${pedido?"Les pedimos <b>cancelar el siguiente pedido</b> y detener su fabricación.":"Les informamos que <b>se cancela</b> la siguiente solicitud de cotización. Favor de no proceder con ella."}</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],["Número de cotización",cot?.numero],...(pedido?[["Pedido ETICOM",r.pedido?.no],["Precio cotizado",elegida?`${elegida.precio} ${elegida.moneda}`:""]]:[])])}${bloquesModelos(r)}<p>${pedido?"Favor de confirmarnos por este medio que la cancelación fue exitosa y que no genera ningún cargo. Gracias.":"Favor de confirmar de enterados. Gracias."}</p>`);
   const adjuntos=await planosDe(r).catch(()=>[]),salida=[];
   for(const prov of provs)salida.push(await borradorEml(r,prov,`CANCELACIÓN DE ${pedido?"PEDIDO":"SOLICITUD"} ${asuntoModelos(r)}${cot?.numero?` · COTIZACIÓN ID ${cot.numero}`:""} · ${r.folio}`,html,adjuntos,"Cancelacion"));
   return salida;
