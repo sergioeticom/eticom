@@ -1100,7 +1100,11 @@ async function openSolNew(base){
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return}
     if(trazo){DISENOS[folio]=trazo;try{await guardarTrazo(folio,trazo)}catch(x){toast("La solicitud se registró, pero el trazo no se guardó: cancélala y captúrala de nuevo.")}}
-    $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada`)};
+    // Igual que en placas: al guardar se descarga el borrador para el proveedor
+    let aviso="";
+    try{const dl=await window.claude.use("downloads"),l=await makeCorreos({...doc,folio},TRAZABLES.includes(doc.forma)?null:trazo);for(const c of l)await dl.save({filename:c.nombre,data:c.data});aviso=" · borrador descargado: ábrelo en Outlook"+(l.some(c=>c.sinCorreo)?" (falta capturar el correo de algún proveedor)":"")}
+    catch(x){aviso=" · no se pudo preparar el correo: usa «Preparar correo» en la solicitud"}
+    $("#dlgNew").close();compT="";renderComp();toast(`${folio} registrada${aviso}`)};
   // Copia de una solicitud cancelada: se llenan sus datos para cambiar solo lo necesario
   if(base){
     f.cat.value=base.cat;f.cat.onchange();

@@ -137,3 +137,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - (16 dic) La confirmación del proveedor ya no se puede sustituir una vez recibida (sql/40).
 
 - (16 dic) Guía: se reporta una sola vez (sql/43). Después se oculta la captura a mano y no se puede arrastrar ni sustituir; solo actualizar estado. Consecuencia: no se puede agregar el tramo Local ni corregir un número mal tecleado.
+
+- (16 dic) Suajes: al guardar la solicitud se descarga el borrador, como en placas. El usuario quiere que abra directo en Outlook como mensaje nuevo: hoy se logra marcando en Chrome 'Abrir siempre archivos de este tipo' para .eml. Crear el borrador directo en el buzón requeriría conectar Microsoft 365 (etapa de Edge Functions).
