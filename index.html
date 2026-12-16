@@ -1111,6 +1111,21 @@ const TIPOS_PLACA=[["hot-stamping","Hot stamping"],["emboss","Emboss"],["deboss"
 const nombreTipos=l=>(l||[]).map(t=>(TIPOS_PLACA.find(x=>x[0]===t)||[0,t])[1]).join(" + ");
 // En la lista: una línea por etiqueta, recortada; el texto completo se ve al pasar el ratón
 const renglonesModelos=r=>(r.modelos||[]).map(m=>{const t=[m.consecutivo,m.producto].filter(Boolean).join(" ");return `<span class="mod" title="${esc(t+" ("+nombreTipos(m.tipos)+")")}">${esc(t)}</span>`}).join("");
+// ¿La cotización del proveedor cubre lo pedido? Solo avisa, nunca bloquea (puede ser una cotización parcial o una mala lectura).
+// Una placa puede venir en 2 o 3 partidas: no se cuentan partidas, se busca cada consecutivo y tipo de placa.
+function avisoCotizacionPlaca(texto,r){
+  const pegado=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9\n]/g,""),lineas=String(texto||"").split("\n").map(pegado);
+  if(pegado(texto).length<40)return ""; // no hay texto que comparar (PDF escaneado)
+  const palabra={"emboss":/(^|[^E])MBOSS|EMBOS|REALZ/,"deboss":/DEBOS/,"hot-stamping":/HOTSTAMP|HS(?![A-Z])/,"hibrida":/HIBRID|HYBRID/},faltan=[];
+  for(const m of r.modelos||[]){
+    const claves=[m.consecutivo,m.producto].map(pegado).filter(Boolean);if(!claves.length)continue;
+    const suyas=lineas.filter(l=>claves.some(k=>l.includes(k))),nombre=[m.consecutivo,m.producto].filter(Boolean).join(" ");
+    if(!suyas.length){faltan.push(nombre);continue}
+    const vistos=(m.tipos||[]).filter(t=>palabra[t]&&suyas.some(l=>palabra[t].test(l)));
+    if(vistos.length&&vistos.length<m.tipos.length)faltan.push(`${nombre} (${nombreTipos(m.tipos.filter(t=>!vistos.includes(t)))})`);
+  }
+  return faltan.length?`⚠ La cotización que estás adjuntando puede no cuadrar con la solicitud que enviaste: no encontré ${faltan.join("; ")}. Revísala; puedes continuar.`:"";
+}
 const resumenModelos=r=>(r.modelos||[]).map(m=>`${[m.consecutivo,m.producto].filter(Boolean).join(" ")} (${nombreTipos(m.tipos)})`).join(" / ");
 const PLANOS={}; // PDF de cada plano, solo en pantalla (el original queda guardado en la base)
 const guardarPlano=async(folio,orden,plano,a)=>{await window.eticomSol("et_guardar_plano",{p_folio:folio,p_orden:orden,p_plano:plano,p_nombre:a.name,p_contenido:await aBase64(a)});PLANOS[folio+"|"+orden+"|"+plano]=a};
@@ -1312,7 +1327,7 @@ async function openSol(id){
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="11" value="${esc(dinero(c.precio))}"></label>
       <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label>${r.herr==="placas"?`<label>Promesa de envío del proveedor<input type="date" data-c="promesa" value="${esc(r.promesa||diaHabil(1))}"></label>`:`<label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>`}
-      <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--muted)">${esc(c.nota)}</small>`:""}</div>`
+      <button type="button" class="btn p" data-elegir="${i}">Confirmar pedido</button>${desglose(c)?`<small style="width:100%">${esc(desglose(c))}</small>`:""}${c.nota?`<small style="width:100%;color:var(--${c.nota.startsWith("⚠")?"danger,#b42318":"muted"});${c.nota.startsWith("⚠")?"font-weight:700":""}">${esc(c.nota)}</small>`:""}</div>`
      :`<p style="margin:4px 0">${c.elegida?"✓ ":""}${esc(c.prov||"Proveedor sin elegir")}: ${esc(c.precio?dinero(c.precio):"sin precio")} ${esc(c.moneda)}</p>`).join("")}
 `:""}
    ${COTEJOS[id]?.length?`<b style="font-size:13px">Cruce de lo pedido contra lo cotizado</b><table style="margin:6px 0 12px;width:100%;font-size:13px"><thead><tr><th>Dato</th><th>Tú pediste</th><th>Ellos cotizan</th></tr></thead><tbody>${COTEJOS[id].map(x=>`<tr style="cursor:default"><td>${esc(x.nombre)}</td><td>${esc(x.pedido)}</td><td>${esc(x.cotizado)}</td></tr>`).join("")}</tbody></table>${COTEJOS[id].nota?`<p style="margin:0 0 12px;font-size:13px"><b>Nota del proveedor:</b> ${esc(COTEJOS[id].nota)}</p>`:""}`:""}
@@ -1395,13 +1410,14 @@ async function openSol(id){
         const precioDet=r.herr==="placas"?det.total:(det.herramienta??det.total),p=precioDet?{precio:String(precioDet),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         if(r.herr!=="placas")COTEJOS[id]=cotejarCotizacion(texto,r);
-        const nota=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
+        const aviso=r.herr==="placas"?avisoCotizacionPlaca(c.textoPdfs||c.texto,r):""; del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
+        const nota=aviso?aviso+" "+notaLectura:notaLectura;
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
         const previa=cots[0];
         if(!await commit("et_guardar_cotizacion",{p_numero:det.numero||(r.herr==="placas"?(texto.match(/\bID\s*:?\s*(\d{3,})/i)||[])[1]:num)||"",p_cotizacion:previa?.id||null,p_proveedor:prov||null,p_precio:p?numero(p.precio):null,p_moneda:r.herr==="placas"?"MXN":(p?.moneda||"USD"),p_nota:nota},"Cotización recibida"))return;
         if(r.herr!=="placas")await window.eticomSol("et_guardar_detalle_cotizacion",{p_folio:r.folio,p_precio_herramienta:det.herramienta,p_flete:det.flete,p_vigencia:det.vigencia||null});
-        await openSol(id);$("#aerr").textContent=sinArchivo;return;
+        await openSol(id);$("#aerr").textContent=aviso||sinArchivo;return;
       }
       if(etapa==="conf"){const det=buscarDatosProveedor(texto,c.adjuntos.join(" "));
         if(det.pedido||det.serie)await window.eticomSol("et_guardar_datos_pedido",{p_folio:r.folio,p_numero_pedido:det.pedido||null,p_numero_serie:det.serie||null});

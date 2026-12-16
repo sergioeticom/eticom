@@ -129,3 +129,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - (16 dic) Correo de PEDIDO: solo trazo (suajes) o planos mecánicos (placas) y el texto. Sin solicitud de cotización y sin la cotización del proveedor (esa no se guarda).
 
 - (16 dic) Planos de placas y trazos de suaje: se siguen guardando en la base hasta nuevo aviso. PENDIENTE a futuro: borrarlos un tiempo después de que entra el material (antes definir el plazo, por rechazos y reposiciones tardías).
+
+- (16 dic) Cotización de placas: si el PDF del proveedor no menciona algún consecutivo/producto o tipo de placa pedido, avisa (no bloquea) y el aviso queda en la nota de la cotización. Una placa puede venir en 2 o 3 partidas. Probado solo con la cotización de Casa Engraving; falta probar con otros proveedores.

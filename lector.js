@@ -92,7 +92,7 @@
     const de = [campo("", "0C1A"), ...(cuerpo.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [])].join(" ");
     const deLosPdf = [];
     for (const b of pdfs.slice(0, 5)) deLosPdf.push(await textoPdf(b));
-    return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), adjuntos };
+    return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), textoPdfs: deLosPdf.join("\n"), adjuntos };
   }
 
   // Dato de un formato PDF por posición: lo que está en el mismo renglón, a la derecha de «Etiqueta:».
@@ -127,7 +127,8 @@
     recorrer(crudo, sal);
     const { h } = partir(crudo);
     const cabecera = v => palabras(decodificar(bytesDe(v || ""), "utf-8"));
-    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: [sinHistorial(sal.plano.trim() ? sal.plano : sal.html), ...(await Promise.all(sal.pdfs.slice(0, 3).map(textoPdf)))].join("\n"), adjuntos: sal.adjuntos };
+    const dePdf = await Promise.all(sal.pdfs.slice(0, 3).map(textoPdf));
+    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: [sinHistorial(sal.plano.trim() ? sal.plano : sal.html), ...dePdf].join("\n"), textoPdfs: dePdf.join("\n"), adjuntos: sal.adjuntos };
   };
 
   const numero = s => {
