@@ -1317,7 +1317,7 @@ async function openSol(id){
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen (extranjero)");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
   // Qué casilla se puede usar o sustituir en este momento
-  const abre={cot:cotizando,conf:st==="Pedido enviado",guia:st==="Trabajando herramental"||st==="En tránsito"};
+  const abre={cot:cotizando,conf:st==="Pedido enviado",guia:(st==="Trabajando herramental"||st==="En tránsito")&&!guias.length};
   const hecho={cot:cots.length?cots.map(c=>`${c.prov||"Proveedor sin elegir"} · ${c.precio?dinero(c.precio)+" "+c.moneda:"sin precio"}`).join(" / "):st!=="En cotización"&&st!=="Cancelada"?"Pedido ya confirmado":"",
     conf:["Trabajando herramental","En tránsito","Disponible"].includes(st)?(conf?fdate(conf.t):"Recibida"):"",
     guia:guias.map(g=>`${g.carrier} ${g.num}`).join(" / ")};
@@ -1352,10 +1352,8 @@ async function openSol(id){
   const f=$("#af");const fir=()=>{const v=f.firma.value.trim();if(!v){$("#aerr").textContent="Escribe tu firma.";return null}lsSet("firma",v);return v};
   f.onsubmit=e=>e.preventDefault();
   if($("#gnum"))$("#gnum").oninput=()=>{const c=guessCarrier($("#gnum").value);if(c)$("#gcar").value=c};
-  // Una guía del mismo tramo sustituye a la anterior; otro tramo se agrega
-  const guardarGuia=(num,carrier,tramo,aviso)=>{const previa=guias.find(g=>g.tramo===tramo);
-    if(previa&&previa.num===num){$("#aerr").textContent="Esa guía ya está registrada.";return}
-    return previa?avanzar("et_sustituir_guia",{p_guia:previa.id,p_numero:num,p_paqueteria:carrier},`Guía sustituida: ${carrier} ${num}`,aviso):avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:carrier,p_tramo:tramo},`Envío recibido: guía ${carrier} ${num}`,aviso)};
+  // La guía se reporta una sola vez: después ya no se sustituye ni se agrega otra
+  const guardarGuia=(num,carrier,tramo,aviso)=>avanzar("et_guardar_guia",{p_guia:null,p_numero:num,p_paqueteria:carrier,p_tramo:tramo},`Envío recibido: guía ${carrier} ${num}`,aviso);
   // Cada acción llama a su función en la base, con la versión que se abrió para no pisar cambios ajenos.
   const commit=async(funcion,args,a)=>{if(!fir())return false;
     try{await window.eticomSol(funcion,{p_id:r._id,p_version:r._version,...args})}catch(e){$("#aerr").textContent="No se pudo guardar: "+(e?.message||"sin permiso");return false}

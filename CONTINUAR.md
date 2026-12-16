@@ -135,3 +135,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - (16 dic) Cancelar cotización cargada (sql/39): antes de confirmar el pedido, la casilla verde se vuelve roja y pide '¿Estás seguro?'. La cotización pasa a et_cotizaciones_canceladas. Arrastrar otro archivo encima sigue sustituyendo. Probado: base (deshecho) y pantalla presionando 'No'; falta probar 'Sí' en pantalla.
 
 - (16 dic) La confirmación del proveedor ya no se puede sustituir una vez recibida (sql/40).
+
+- (16 dic) Guía: se reporta una sola vez (sql/43). Después se oculta la captura a mano y no se puede arrastrar ni sustituir; solo actualizar estado. Consecuencia: no se puede agregar el tramo Local ni corregir un número mal tecleado.
