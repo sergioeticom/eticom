@@ -127,3 +127,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Cliente y vendedor NO se llenan desde el plano (catálogo o teclado).
 
 - (16 dic) Correo de PEDIDO: solo trazo (suajes) o planos mecánicos (placas) y el texto. Sin solicitud de cotización y sin la cotización del proveedor (esa no se guarda).
+
+- (16 dic) Planos de placas y trazos de suaje: se siguen guardando en la base hasta nuevo aviso. PENDIENTE a futuro: borrarlos un tiempo después de que entra el material (antes definir el plazo, por rechazos y reposiciones tardías).
