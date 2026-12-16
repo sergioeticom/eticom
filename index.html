@@ -166,6 +166,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
 .scroll td small{font-size:11px}
 .scroll .ctab th:first-child,.scroll .ctab td:first-child{width:auto}
 #compTb td{padding:3px 4px}#compTb td:first-child b,#compTb td:nth-child(3),#compTb td small,#compTb .pill{white-space:nowrap}
+#compTb .mod{display:block;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.5}
 .casillas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 8px}
 .casillas .drop{display:flex;flex-direction:column;gap:4px;margin:0;padding:12px;overflow-wrap:anywhere}
 .casillas .hecha{border-style:solid;border-color:#2f8f5b;background:#edf8f1}.casillas .hecha b{color:#1f6b41}
@@ -985,7 +986,7 @@ function renderComp(){
   // Al buscar se incluyen también las que ya llegaron o se cancelaron
   const list=all.filter(r=>q?[r.folio,r.cliente,r.vendedor,r.producto,resumenModelos(r),...(r.modelos||[]).map(m=>m.numero),`${r.eje} x ${r.des}`,catLabel(r.cat),r.proveedor,r.oc,r.pedido?.no,...(r.log||[]).map(l=>l.firma),...(r.guias||[]).map(g=>g.num)].join(" ").toLowerCase().includes(q):enLista(r));
   lastComp=list;
-  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${r.herr==="placas"?esc(resumenModelos(r)):`${esc(r.eje)} X ${esc(r.des)}`}</td><td class="c">${r.herr==="placas"?"–":`${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}`}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap rojo" style="display:inline-block;margin:0 4px 4px 0">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
+  $("#compTb").innerHTML=list.map(r=>`<tr data-sol="${esc(r.id)}"><td><b>${esc(r.folio)}</b></td><td>${esc(new Date(r.created).toLocaleDateString("es-MX",{day:"numeric",month:"short"}))}</td><td>${esc(catLabel(r.cat))}</td><td class="m">${r.herr==="placas"?renglonesModelos(r):`${esc(r.eje)} X ${esc(r.des)}`}</td><td class="c">${r.herr==="placas"?"–":`${esc(r.cavEje||"–")}×${esc(r.cavDes||"–")} / ${esc(r.dientes||"–")}`}</td><td>${esc(r.cliente||"")}</td><td>${(r.guias||[]).length?(r.guias||[]).map(g=>esc(g.carrier)).join(", "):"—"}</td><td><span class="pill ${pcls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.log?.at(-1)?.firma||"—")}<br><small>${r.log?.length?esc(fdate(r.log.at(-1).t)):""}</small></td><td>${esc(fdia(prometido(r)))}</td><td>${alertas(r).map(a=>`<span class="gap rojo" style="display:inline-block;margin:0 4px 4px 0">${esc(a[1])}</span>`).join("")}</td></tr>`).join("")||`<tr><td colspan="11" style="padding:28px;text-align:center;color:var(--muted)">${all.length?"Sin solicitudes con ese filtro.":"Todavía no hay solicitudes. Crea la primera con “Nueva solicitud de cotización”."}</td></tr>`;
 }
 const numero=v=>parseFloat(String(v??"").replace(/,/g,""))||null;
 // Cada herramental tendrá su propio formulario; por ahora solo está el de suaje
@@ -1108,6 +1109,8 @@ async function openSolNew(base){
 /* ---------- Placas de hot stamping, emboss y deboss ---------- */
 const TIPOS_PLACA=[["hot-stamping","Hot stamping"],["emboss","Emboss"],["deboss","Deboss"],["hibrida","Híbrida"]];
 const nombreTipos=l=>(l||[]).map(t=>(TIPOS_PLACA.find(x=>x[0]===t)||[0,t])[1]).join(" + ");
+// En la lista: una línea por etiqueta, recortada; el texto completo se ve al pasar el ratón
+const renglonesModelos=r=>(r.modelos||[]).map(m=>{const t=[m.consecutivo,m.producto].filter(Boolean).join(" ");return `<span class="mod" title="${esc(t+" ("+nombreTipos(m.tipos)+")")}">${esc(t)}</span>`}).join("");
 const resumenModelos=r=>(r.modelos||[]).map(m=>`${[m.consecutivo,m.producto].filter(Boolean).join(" ")} (${nombreTipos(m.tipos)})`).join(" / ");
 const PLANOS={}; // PDF de cada plano, solo en pantalla (el original queda guardado en la base)
 const guardarPlano=async(folio,orden,plano,a)=>{await window.eticomSol("et_guardar_plano",{p_folio:folio,p_orden:orden,p_plano:plano,p_nombre:a.name,p_contenido:await aBase64(a)});PLANOS[folio+"|"+orden+"|"+plano]=a};
