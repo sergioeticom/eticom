@@ -95,6 +95,25 @@
     return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), adjuntos };
   }
 
+  // Dato de un formato PDF por posición: lo que está en el mismo renglón, a la derecha de «Etiqueta:».
+  // (El texto corrido del PDF puede traer primero todas las etiquetas y al final los valores.)
+  window.campoPdf = async (archivo, etiqueta) => {
+    try {
+      const pdfjs = await import(new URL("lib/pdf.min.mjs", document.baseURI).href);
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.mjs", document.baseURI).href;
+      const tarea = pdfjs.getDocument({ data: new Uint8Array(await archivo.arrayBuffer()), isEvalSupported: false }), doc = await tarea.promise;
+      const { items } = await (await doc.getPage(1)).getTextContent();
+      await tarea.destroy();
+      const rotulo = items.find(i => i.str.trim().toLowerCase() === etiqueta.toLowerCase() + ":");
+      if (!rotulo) return "";
+      const x = rotulo.transform[4] + rotulo.width - 1, y = rotulo.transform[5];
+      const fila = items.filter(i => i.str.trim() && Math.abs(i.transform[5] - y) < 3 && i.transform[4] >= x).sort((a, b) => a.transform[4] - b.transform[4]);
+      const valor = [];
+      for (const i of fila) { if (/:\s*$/.test(i.str)) break; valor.push(i.str.trim()); }
+      return valor.join(" ");
+    } catch (e) { console.warn("No se pudo leer el PDF", e); return ""; }
+  };
+
   window.leerCorreo = async archivo => {
     if (typeof archivo === "string") return { de: "", asunto: "", texto: archivo, adjuntos: [] };
     if (/\.msg$/i.test(archivo.name)) return leerMsg(archivo);

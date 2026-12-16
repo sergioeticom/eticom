@@ -120,3 +120,8 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Probado en pantalla (placas 3 a 7 de Emboss / HS Digital): reposición completa hasta la entrada, reposición con producción terminada + cancelar pedido, cancelar solicitud, rechazo con y sin producción terminada. No probado: lista HS MO, perfil producción dando la entrada.
 - Registros de PRUEBA que hay que limpiar antes de publicar: SOL-0026, SOL-0027, SOL-0028, REP-0002, REP-0003 (en «Cancelación pendiente»: la placa 4 sigue «En reposición» hasta liberarla o limpiarla), REP-0004, RCH-0002, RCH-0003. Folios usados: no regresan.
 - (15 dic, correcciones) En placas el concepto es solo «Reposición» (sin reafilado; sql/38). Todos los correos de placas (cotización, reposición, pedido, cancelación) llevan adjunta la «Solicitud de cotización» que arma el sistema (Solicitud_<folio>.pdf) + los planos de cada etiqueta; el pedido y la cancelación repiten esos mismos archivos. La cotización/confirmación del proveedor no se guarda, por eso no se adjunta. Registros de PRUEBA a limpiar: SOL-0029, REP-0005 (placa 3 en reposición, cancelación pendiente).
+
+## 16 dic 2026
+- Todas las zonas de adjuntar aceptan arrastrar y soltar. En placas se pueden soltar varios planos a la vez.
+- El producto se lee del plano por posición (lector.js, campoPdf) y se toma del primer archivo. Si otro plano de la misma etiqueta no cuadra en consecutivo o producto, sale un aviso (no bloquea). PENDIENTE: el usuario va a confirmar si esa regla siempre aplica y si el producto viene siempre igual en los planos.
+- Cliente y vendedor NO se llenan desde el plano (catálogo o teclado).

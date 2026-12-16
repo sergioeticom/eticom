@@ -354,6 +354,17 @@ function openHojaNew(){
 
 /* ---------- Exportar a Excel y PDF ---------- */
 const libs={};
+// Todas las zonas de adjuntar aceptan arrastrar y soltar (las casillas de correos ya lo hacen por su cuenta)
+{const estilo=document.createElement("style");estilo.textContent=`label:has(input[type=file]):not([data-zona]),.zona-arch{border:2px dashed var(--line);border-radius:10px;padding:12px}label:has(input[type=file]):not([data-zona])::after{content:"Arrastra aquí el archivo o elígelo";font-size:12px;color:var(--muted)}.zona-sobre{border-color:var(--info)!important}`;document.head.appendChild(estilo);
+  const zonaDe=el=>{const z=el?.closest?.("[data-zona]")?null:el?.closest?.("label,.zona-arch");const i=z?.querySelector("input[type=file]");return i&&!i.disabled?{z,i}:null};
+  const conArchivos=e=>[...(e.dataTransfer?.types||[])].includes("Files");
+  const quitar=()=>document.querySelectorAll(".zona-sobre").forEach(x=>x.classList.remove("zona-sobre"));
+  document.addEventListener("dragover",e=>{if(!conArchivos(e)||e.target.closest?.("[data-zona]"))return;e.preventDefault();quitar();const x=zonaDe(e.target);if(x)x.z.classList.add("zona-sobre");else e.dataTransfer.dropEffect="none"});
+  document.addEventListener("dragleave",e=>{if(!e.relatedTarget)quitar()});
+  document.addEventListener("drop",e=>{quitar();if(!conArchivos(e)||e.target.closest?.("[data-zona]"))return;e.preventDefault();const x=zonaDe(e.target);if(!x)return;
+    const dt=new DataTransfer();for(const a of [...e.dataTransfer.files].slice(0,x.i.multiple?99:1))dt.items.add(a);
+    x.i.files=dt.files;x.i.dispatchEvent(new Event("change",{bubbles:true}))});
+}
 const loadJs=src=>libs[src]||(libs[src]=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src=src;sc.onload=ok;sc.onerror=()=>{delete libs[src];ko(new Error("No se pudo cargar "+src))};document.head.appendChild(sc)}));
 const stamp=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fileSafe=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
@@ -425,7 +436,7 @@ function editarProv(id,col="proveedores"){
   d.innerHTML=`<div class="dh"><h3>${id?"Editar "+que:"Nuevo "+que}</h3><button type="button" aria-label="Cerrar">×</button></div><div class="db"><form class="form" autocomplete="off">
    <label class="w">Nombre<input name="nombre" maxlength="80" required value="${esc(p.nombre)}"></label>
    ${esProv?`<div class="w"><b style="font-size:13px">Surte</b><div class="chks">${SURTE.map(x=>`<label class="chk"><input type="checkbox" name="surte" value="${esc(x)}" ${(p.surte||[]).includes(x)?"checked":""}>${esc(x)}</label>`).join("")}</div></div>`:""}
-   ${esMat?`<div class="w"><b style="font-size:13px">Ficha técnica</b><div data-archivos style="margin:8px 0"></div><input type="file" name="ficha" multiple accept="${ACEPTA}"><p class="hint" style="margin:4px 0 0;color:var(--muted)">PDF, imagen, Word o Excel. Máximo 10 MB por archivo.</p></div>`:`<label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>`}
+   ${esMat?`<div class="w zona-arch"><b style="font-size:13px">Ficha técnica</b><div data-archivos style="margin:8px 0"></div><input type="file" name="ficha" multiple accept="${ACEPTA}"><p class="hint" style="margin:4px 0 0;color:var(--muted)">PDF, imagen, Word o Excel. Máximo 10 MB por archivo.</p></div>`:`<label class="w">Correos (uno por renglón)<textarea name="correos" rows="4" placeholder="nombre@empresa.com">${esc((p.correos||[]).join("\n"))}</textarea></label>`}
    <label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${p.activo===false?"selected":""}>Inactivo</option></select></label>
    <div class="w" style="display:flex;justify-content:flex-end"><button class="btn p">Guardar ${que}</button></div></form><p class="err"></p></div>`;
   document.body.appendChild(d);
@@ -1118,7 +1129,8 @@ async function leerDelPlano(a){
   try{texto=(await leerCorreo(a)).texto||""}catch(e){}
   const t=texto.replace(/\s+/g," "),g=re=>(t.match(re)||[])[1]?.trim()||"";
   const cons=((nombre.match(/^\s*(\d{6}\s?\d{2}(?:-\d{2})?)/)||t.match(/Consecutivo:?\s*(\d{6}\s?\d{2}(?:-\d{2})?)/)||[])[1]||"").replace(/^(\d{6})(\d{2})/,"$1 $2");
-  let producto=g(/Producto:\s*(.+?)\s+(?:Material|Fecha|Medida|Acabado|Tipo|Cliente|Solicitud|Dise)/i);
+  let producto=await window.campoPdf(a,"Producto");
+  if(!producto)producto=g(/Producto:\s*(.+?)\s+(?:Material|Fecha|Medida|Acabado|Tipo|Cliente|Solicitud|Dise)/i);
   if(/:/.test(producto))producto=""; // el PDF a veces entrega primero las etiquetas y después los valores: no se adivina
   const tt=(g(/Tipo de Placa:\s*(.+?)\s+(?:No\.|Tipo|Material|Medida|Fecha|Acabado|Cliente|Producto|Dise)/i)+" "+nombre).toLowerCase(),tipos=[];
   if(/hot/.test(tt))tipos.push("hot-stamping");if(/emboss/.test(tt))tipos.push("emboss");if(/deboss/.test(tt))tipos.push("deboss");if(/h[ií]brid/.test(tt))tipos.push("hibrida");
@@ -1145,7 +1157,7 @@ async function openSolPlaca(){
   const numerar=()=>[...caja.children].forEach((d,i)=>d.querySelector(".mn").textContent=i+1);
   const nuevoModelo=()=>{const d=document.createElement("div");d.style.cssText="border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;display:grid;gap:10px";
     d.innerHTML=`<b style="font-size:13px">Modelo de etiqueta <span class="mn"></span></b>
-     <div><label>Planos mecánicos (PDF) <small>un plano por cada placa de esta etiqueta, hasta 3</small><input type="file" accept=".pdf,application/pdf" data-p="plano" style="font-size:13px"></label><div data-p="lista" style="display:grid;gap:4px;margin-top:6px"></div><small data-p="leido" style="color:var(--muted);overflow-wrap:anywhere"></small></div>
+     <div><label>Planos mecánicos (PDF) <small>un plano por cada placa de esta etiqueta, hasta 3</small><input type="file" accept=".pdf,application/pdf" data-p="plano" multiple style="font-size:13px"></label><div data-p="lista" style="display:grid;gap:4px;margin-top:6px"></div><small data-p="leido" style="color:var(--muted);overflow-wrap:anywhere"></small></div>
      <label>Producto<input data-p="producto"></label>
      <label>Consecutivo del plano<input data-p="consecutivo" placeholder="Ej. 171126 11 (déjalo vacío si no tiene)"></label>
      <div><small>Tipo de placa (viene en el plano)</small><div class="chks">${TIPOS_PLACA.map(([k,l])=>`<label class="chk"><input type="checkbox" data-t="${k}">${l}</label>`).join("")}</div></div>
@@ -1155,16 +1167,22 @@ async function openSolPlaca(){
     d._planos=[];
     const pintar=()=>{const l=d.querySelector('[data-p="lista"]');l.innerHTML=d._planos.map((a,i)=>`<div style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="overflow-wrap:anywhere">Plano ${i+1}: ${esc(a.name)}</span><button type="button" class="btn s" style="min-height:28px;padding:2px 8px" data-qp="${i}">Quitar</button></div>`).join("");
       l.querySelectorAll("[data-qp]").forEach(b=>b.onclick=()=>{d._planos.splice(+b.dataset.qp,1);pintar()})};
-    d.querySelector('[data-p="plano"]').onchange=async e=>{const a=e.target.files[0];e.target.value="";if(!a)return;
+    const agregarPlano=async a=>{
       if(!/\.pdf$/i.test(a.name)){return err("El plano debe ser un PDF.")}
       if(d._planos.length>=3)return err("Una etiqueta lleva máximo 3 planos. Si es otra etiqueta, agrégala como otro modelo.");
       if(d._planos.some(x=>x.name===a.name))return err("Ese plano ya está en la lista.");
-      d._planos.push(a);pintar();
-      err("");const out=d.querySelector('[data-p="leido"]');out.textContent="Leyendo el plano…";
+      const out=d.querySelector('[data-p="leido"]');out.textContent="Leyendo el plano…";
       const x=await leerDelPlano(a),p=d.querySelector('[data-p="producto"]'),c=d.querySelector('[data-p="consecutivo"]');
+      // Los planos de una misma etiqueta deben cuadrar en consecutivo y producto
+      const igual=v=>v.toUpperCase().replace(/\s+/g,""),otro=(k,v)=>v&&d._planos.find(y=>y.leido?.[k]&&igual(y.leido[k])!==igual(v));
+      const mal=[["consecutivo","el consecutivo"],["producto","el producto"]].map(([k,n])=>[otro(k,x[k]),n,k]).find(m=>m[0]);
+      a.leido=x;d._planos.push(a);pintar();
+      err(mal?`Ojo, no cuadra ${mal[1]}: «${a.name}» dice ${x[mal[2]]} y «${mal[0].name}» dice ${mal[0].leido[mal[2]]}. Revísalo; si es otra etiqueta, quítalo y agrégalo como otro modelo.`:"");
       if(x.producto&&!p.value.trim())p.value=x.producto;if(x.consecutivo&&!c.value.trim())c.value=x.consecutivo;
       for(const k of x.tipos){const i=d.querySelector(`[data-t="${k}"]`);if(i&&i.closest("label").style.display!=="none")i.checked=true}
       out.textContent="✓ "+a.name+(x.producto||x.consecutivo||x.tipos.length?" · se leyó del plano: revisa que esté bien.":" · no pude leer datos del plano: captúralos.")};
+    // Se pueden elegir o arrastrar varios a la vez: se leen uno por uno
+    d.querySelector('[data-p="plano"]').onchange=async e=>{const l=[...e.target.files];e.target.value="";for(const a of l)await agregarPlano(a)};
     aplicarHib();numerar();quitares()};
   const quitares=()=>caja.querySelectorAll(".quitar").forEach((q,i)=>q.style.display=i?"":"none");
   f.lista.onchange=aplicarHib;
