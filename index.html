@@ -571,7 +571,7 @@ async function logoBlanco(){
 }
 // PDF "Trazo de suaje" para el proveedor: datos a la izquierda; figura, rollo y formación a la derecha.
 // Vista previa de la solicitud antes de registrarla; regresa true si se confirma
-function vistaPrevia(data){
+function vistaPreviaPdf(data){
   return new Promise(ok=>{
     const url=URL.createObjectURL(data),d=document.createElement("dialog");
     d.style.cssText="width:min(920px,96vw);max-width:96vw";
@@ -1094,7 +1094,7 @@ async function openSolNew(base){
     const g=n=>f[n].value.trim();
     const doc={cat:g("cat"),sistema:g("sistema"),eje:g("eje"),des:g("des"),forma:g("forma"),esq:g("esq"),flecha:g("flecha"),nivel:g("nivel"),material:g("material"),
       cavEje:g("cavEje"),cavDes:g("cavDes"),dientes:g("dientes"),sep:g("sep")?num(g("sep")):null,sepEje:num(g("sepEje")),cliente:g("cliente"),vendedor:g("vendedor"),proveedores:elegidos(),notas:g("notas"),tipoSuaje:g("tipoSuaje"),acabado:g("acabado"),aplicacion:g("aplicacion")};
-    try{if(!await vistaPrevia(await makeSolicitudPdf({...doc,folio:"Se asigna al enviar"}))){boton.disabled=false;return}}
+    try{if(!await vistaPreviaPdf(await makeSolicitudPdf({...doc,folio:"Se asigna al enviar"}))){boton.disabled=false;return}}
     catch(e){boton.disabled=false;$("#serr2").textContent="No se pudo generar la vista previa: "+(e?.message||e);return}
     let folio;
     try{({folio}=await window.eticomSol("et_crear_solicitud",{p_datos:doc}))}
