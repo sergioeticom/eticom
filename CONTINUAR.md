@@ -133,3 +133,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - (16 dic) Cotización de placas: si el PDF del proveedor no menciona algún consecutivo/producto o tipo de placa pedido, avisa (no bloquea) y el aviso queda en la nota de la cotización. Una placa puede venir en 2 o 3 partidas. Probado solo con la cotización de Casa Engraving; falta probar con otros proveedores.
 
 - (16 dic) Cancelar cotización cargada (sql/39): antes de confirmar el pedido, la casilla verde se vuelve roja y pide '¿Estás seguro?'. La cotización pasa a et_cotizaciones_canceladas. Arrastrar otro archivo encima sigue sustituyendo. Probado: base (deshecho) y pantalla presionando 'No'; falta probar 'Sí' en pantalla.
+
+- (16 dic) La confirmación del proveedor ya no se puede sustituir una vez recibida (sql/40).

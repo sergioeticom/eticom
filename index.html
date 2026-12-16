@@ -1317,7 +1317,7 @@ async function openSol(id){
   const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
   // Qué casilla se puede usar o sustituir en este momento
-  const abre={cot:cotizando,conf:st==="Pedido enviado"||(st==="Trabajando herramental"&&!guias.length),guia:st==="Trabajando herramental"||st==="En tránsito"};
+  const abre={cot:cotizando,conf:st==="Pedido enviado",guia:st==="Trabajando herramental"||st==="En tránsito"};
   const hecho={cot:cots.length?cots.map(c=>`${c.prov||"Proveedor sin elegir"} · ${c.precio?dinero(c.precio)+" "+c.moneda:"sin precio"}`).join(" / "):st!=="En cotización"&&st!=="Cancelada"?"Pedido ya confirmado":"",
     conf:["Trabajando herramental","En tránsito","Disponible"].includes(st)?(conf?fdate(conf.t):"Recibida"):"",
     guia:guias.map(g=>`${g.carrier} ${g.num}`).join(" / ")};
@@ -1429,7 +1429,7 @@ async function openSol(id){
       }
       if(etapa==="conf"){const det=buscarDatosProveedor(texto,c.adjuntos.join(" "));
         if(det.pedido||det.serie)await window.eticomSol("et_guardar_datos_pedido",{p_folio:r.folio,p_numero_pedido:det.pedido||null,p_numero_serie:det.serie||null});
-        return avanzar(...estatus("Trabajando herramental",st==="Pedido enviado"?"Confirmación recibida: trabajando herramental":"Confirmación sustituida"),sinArchivo)}
+        return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo)}
       const g=buscarGuia(texto);
       if(!g)return error("No encontré el número de guía en ese correo: captúralo a mano aquí abajo.");
       return guardarGuia(g.num,g.carrier,"Origen EE. UU.",sinArchivo);
