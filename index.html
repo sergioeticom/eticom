@@ -1314,7 +1314,7 @@ async function openSol(id){
   if(r.rep){const [cat,toolNo]=r.rep.herramienta.split("__");
     kv.splice(0,0,["Trabajo",r.rep.tipo==="Rechazo"?"Rechazo":r.herr==="placas"?"Reposición":"Reposición / reafilado"],[r.herr==="placas"?"Número de placa":"Número grabado en la placa",r.rep.grabado],["Causa",r.rep.causa],["¿Se terminó la producción?",r.rep.terminada?"Sí":"No"],...(r.rep.terminada?[]:[["Pedido que se corría",r.rep.pedido],["Cliente que se corría",r.rep.cliente]]),["Herramienta",registroEnLista({cat,toolNo})]);}
   const st=r.status,fabricando=st==="Pedido enviado"||st==="Trabajando herramental",pendiente=st==="Cancelación pendiente",cots=r.cots||[],cotizando=st==="En cotización"||st==="Cotización recibida",elegida=cots.find(c=>c.elegida);
-  const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen EE. UU.");
+  const guias=r.guias||[],origen=guias.find(g=>g.tramo==="Origen");
   const conf=(r.log||[]).filter(l=>/^Confirmación/.test(l.a)).pop();
   // Qué casilla se puede usar o sustituir en este momento
   const abre={cot:cotizando,conf:st==="Pedido enviado",guia:st==="Trabajando herramental"||st==="En tránsito"};
@@ -1330,7 +1330,7 @@ async function openSol(id){
   const bloque=`${pendiente?`<p class="notice" style="margin:0 0 12px">Se pidió cancelar este pedido. Un administrador debe liberarlo cuando el proveedor confirme que no hubo cargos.</p>`:""}<b style="font-size:13px">Correos del proveedor</b>
     <div class="casillas">${casilla("cot","1","Cotización")}${casilla("conf","2","Confirmación")}${casilla("guia","3","Guía")}</div>
     ${activa?`<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar el texto del correo</summary><textarea id="pegado" rows="4" style="width:100%"></textarea><button type="button" class="btn s" id="leer">Leer texto</button></details>`:""}
-    ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen EE. UU.</option><option>Local (distribuidor Querétaro)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
+    ${abre.guia?`<div class="form" style="margin-bottom:12px"><div class="sec-t">Guía capturada a mano</div><label>Número de guía<input id="gnum" autocomplete="off"></label><label>Paquetería<select id="gcar">${Object.keys(CARRIERS).map(c=>`<option>${c}</option>`).join("")}</select></label><label>Tramo<select id="gtramo"><option>Origen</option><option>Local (México)</option><option>Otro</option></select></label><div><button type="button" class="btn s" id="gadd">Guardar guía</button></div></div>`:""}   ${(r.correos||[]).length?`<p style="margin:6px 0">${enlaces(r.correos)}</p>`:""}
    ${cots.length?`<b style="font-size:13px">Cotizaciones</b>${cots.map((c,i)=>cotizando?`<div class="cotz" data-cot="${i}">
       <label>Proveedor<select data-c="prov">${opcProv(c.prov)}</select></label><label>Precio<input data-c="precio" inputmode="decimal" size="11" value="${esc(dinero(c.precio))}"></label>
       <label>Moneda<select data-c="moneda"><option ${c.moneda!=="MXN"?"selected":""}>USD</option><option ${c.moneda==="MXN"?"selected":""}>MXN</option></select></label><label>No. de cotización (obligatorio)<input data-c="numero" size="9" value="${esc(c.numero||"")}"></label>${r.herr==="placas"?`<label>Promesa de envío del proveedor<input type="date" data-c="promesa" value="${esc(r.promesa||diaHabil(1))}"></label>`:`<label>Entrega esperada<input type="date" value="${entregaEsperada()}" disabled></label>`}
@@ -1432,7 +1432,7 @@ async function openSol(id){
         return avanzar(...estatus("Trabajando herramental","Confirmación recibida: trabajando herramental"),sinArchivo)}
       const g=buscarGuia(texto);
       if(!g)return error("No encontré el número de guía en ese correo: captúralo a mano aquí abajo.");
-      return guardarGuia(g.num,g.carrier,"Origen EE. UU.",sinArchivo);
+      return guardarGuia(g.num,g.carrier,"Origen",sinArchivo);
     }catch(x){error("No se pudo leer: "+(x?.message||x))}
   };
   $("#tbody").querySelectorAll("[data-zona]").forEach(z=>{const k=z.dataset.zona,input=z.querySelector("input"),
