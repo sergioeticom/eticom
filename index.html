@@ -172,6 +172,13 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
 .casillas .hecha{border-style:solid;border-color:#2f8f5b;background:#edf8f1}.casillas .hecha b{color:#1f6b41}
 .casillas .cerrada{cursor:default;opacity:.65}.casillas .hecha.cerrada{opacity:1}
 .casillas .pie{color:var(--muted)}
+.casillas .alcancelar,.casillas .preg{display:none}
+.casillas .cancelable:hover,.casillas .cancelable.preguntando{border-color:#b42318;background:#fdecea}
+.casillas .cancelable:hover b,.casillas .cancelable.preguntando b{color:#b42318}
+.casillas .cancelable:hover small,.casillas .cancelable.preguntando small,.casillas .cancelable.preguntando .alcancelar{display:none}
+.casillas .cancelable:hover .alcancelar{display:block}
+.casillas .cancelable.preguntando .alcancelar{display:none}
+.casillas .cancelable.preguntando .preg{display:flex;flex-direction:column;gap:6px}
 </style>
 </head>
 <body>
@@ -1410,7 +1417,8 @@ async function openSol(id){
         const precioDet=r.herr==="placas"?det.total:(det.herramienta??det.total),p=precioDet?{precio:String(precioDet),moneda:det.moneda}:buscarPrecios(texto)[0],todo=(c.de+" "+texto).toLowerCase();
         const todos=texto+" "+c.adjuntos.join(" ");const prov=(r.proveedores||[]).find(n=>(proveedores().find(p=>p.nombre===n)?.correos||[]).some(m=>todo.includes(m.split("@")[1]?.toLowerCase()||"@"))||todo.includes(n.split(" ")[0].toLowerCase()))||(r.proveedores?.length===1?r.proveedores[0]:"");
         if(r.herr!=="placas")COTEJOS[id]=cotejarCotizacion(texto,r);
-        const aviso=r.herr==="placas"?avisoCotizacionPlaca(c.textoPdfs||c.texto,r):""; del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
+        const aviso=r.herr==="placas"?avisoCotizacionPlaca(c.textoPdfs||c.texto,r):"";
+        const notaLectura=p?"Precio leído del correo o PDF. Revísalo antes de confirmar.":c.adjuntos.some(n=>/\.pdf$/i.test(n))?"No pude leer el precio (puede ser un PDF escaneado): revísalo y captúralo.":"No encontré el precio: captúralo.";
         const nota=aviso?aviso+" "+notaLectura:notaLectura;
         const num=(c.adjuntos.concat(entrada.name||"").join(" ").match(/(?:quote|cotizaci[oó]n)[-_ #]+(\d{3,})/i)||texto.match(/(?:quote|cotizaci[oó]n)\s*(?:no\.?|number|n[uú]mero|#)\s*:?\s*#?\s*(\d{3,})/i)||[])[1];
         // Solo hay una cotización por solicitud: la nueva sustituye a la anterior
@@ -1434,6 +1442,16 @@ async function openSol(id){
       if(a)llegoCorreo(a,k);else $("#aerr").textContent="No llegó ningún archivo. Guarda el correo en tu computadora y arrástralo desde ahí."};
     if(input)input.onchange=()=>{if(input.files[0])llegoCorreo(input.files[0],k)};else z.onclick=cerrada;
   });
+  // Cotización cargada y pedido sin confirmar: la casilla verde se vuelve roja y permite cancelarla
+  {const z=$('#tbody [data-zona="cot"]');
+    if(z&&st==="Cotización recibida"&&cots.length){
+      z.classList.add("cancelable");
+      z.insertAdjacentHTML("beforeend",`<b class="alcancelar">✕ Cancelar cotización</b><span class="preg"><b>¿Estás seguro?</b><span><button type="button" class="btn s" data-si>Sí, cancelar</button> <button type="button" class="btn s" data-no>No</button></span></span>`);
+      z.onclick=async e=>{e.preventDefault();
+        if(e.target.closest("[data-no]"))return z.classList.remove("preguntando");
+        if(!e.target.closest("[data-si]"))return z.classList.add("preguntando");
+        delete COTEJOS[id];await avanzar("et_cancelar_cotizacion",{},"Cotización cancelada","Cotización cancelada: ya puedes cargar la correcta.")};
+    }}
   if($("#leer"))$("#leer").onclick=()=>{const t=$("#pegado").value.trim();if(t)llegoCorreo(t,activa)};  // Lo capturado en pantalla, para no perder cambios sin confirmar
   $("#tbody").querySelectorAll('[data-c="precio"]').forEach(i=>i.onchange=()=>{i.value=dinero(i.value)});
   const leidas=()=>cots.map((c,i)=>{const d=$(`#tbody [data-cot="${i}"]`);if(!d)return c;const v=k=>d.querySelector(`[data-c="${k}"]`).value.trim();return {...c,prov:v("prov"),precio:v("precio").replace(/[$,\s]/g,""),moneda:v("moneda"),numero:v("numero"),promesa:d.querySelector('[data-c="promesa"]')?.value||""}});
