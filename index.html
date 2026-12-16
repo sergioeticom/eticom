@@ -693,7 +693,7 @@ async function borradorEml(r,prov,asunto,html,adjuntos,prefijo,destino){
   for(const [original,blob] of adjuntos){
     // El archivo que sube el usuario va intacto y con su mismo nombre
     const nombre=/^[ -~]+$/.test(original)?original:`=?UTF-8?B?${await aBase64(new Blob([original]))}?=`;
-    partes.push(`--${limite}`,`Content-Type: ${/\.msg$/i.test(original)?"application/vnd.ms-outlook":/\.eml$/i.test(original)?"message/rfc822":"application/pdf"}; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
+    partes.push(`--${limite}`,`Content-Type: application/pdf; name="${nombre}"`,`Content-Disposition: attachment; filename="${nombre}"`,`Content-Transfer-Encoding: base64`,``,await b64(blob));
   }
   partes.push(`--${limite}--`,``);
   return {prov,sinCorreo:!correos.length,para:correos,prueba:!!prueba,asunto,html,adjuntosNombres:adjuntos.map(a=>a[0]),nombre:`${prefijo}_${r.folio}_${prov.replace(/[^A-Za-z0-9]+/g,"_")}.eml`,data:new Blob([partes.join("\r\n")],{type:"message/rfc822"})};
@@ -703,7 +703,7 @@ function vistaPrevia(lista,titulo,textoOk){
   lista=(lista||[]).filter(Boolean);if(!lista.length)return Promise.resolve(true);
   return new Promise(ok=>{
     $("#nh").textContent=titulo;
-    $("#nb").innerHTML=`<p class="notice" style="margin:0 0 10px">Vista previa. Todavía no se descargó nada: revisa y confirma. El correo no se envía solo: se abre como borrador en Outlook.</p>${lista.map(c=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px"><div><b>Para:</b> ${esc((c.para||[]).join(", ")||"(sin correo capturado en Proveedores)")}${c.prueba?` <small>· modo de pruebas</small>`:""}</div><div><b>Asunto:</b> ${esc(c.asunto)}</div><div><b>Adjuntos (${(c.adjuntosNombres||[]).length}):</b> ${esc((c.adjuntosNombres||[]).join(" · ")||"ninguno")}</div>${c.aviso?`<p class="err" style="margin:6px 0 0">${esc(c.aviso)}</p>`:""}<iframe style="width:100%;height:320px;border:1px solid var(--line);border-radius:6px;margin-top:8px;background:#fff" srcdoc="${esc(c.html)}"></iframe></div>`).join("")}`;
+    $("#nb").innerHTML=`<p class="notice" style="margin:0 0 10px">Vista previa. Todavía no se descargó nada: revisa y confirma. El correo no se envía solo: se abre como borrador en Outlook.</p>${lista.map(c=>`<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px"><div><b>Para:</b> ${esc((c.para||[]).join(", ")||"(sin correo capturado en Proveedores)")}${c.prueba?` <small>· modo de pruebas</small>`:""}</div><div><b>Asunto:</b> ${esc(c.asunto)}</div><div><b>Adjuntos (${(c.adjuntosNombres||[]).length}):</b> ${esc((c.adjuntosNombres||[]).join(" · ")||"ninguno")}</div><iframe style="width:100%;height:320px;border:1px solid var(--line);border-radius:6px;margin-top:8px;background:#fff" srcdoc="${esc(c.html)}"></iframe></div>`).join("")}`;
     $("#nf").innerHTML=`<button class="btn s" id="pvno">Cancelar</button><button class="btn p" id="pvsi">${esc(textoOk||"Confirmar")}</button>`;
     const d=$("#dlgNew");let hecho=false;
     const fin=v=>{if(hecho)return;hecho=true;d.removeEventListener("close",alCerrar);if(d.open)d.close();ok(v)},alCerrar=()=>fin(false);
@@ -782,9 +782,8 @@ async function makeConfirmacion(r,p){
   const fecha=new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"});
   const tabla=[["Número de solicitud ETICOM",r.folio],...(r.rep?[["Número grabado en la placa",r.rep.grabado],["Trabajo","Reposición / reafilado"]]:[]),["Número de cotización",p.numero],["Medida (eje x desarrollo)",`${+r.eje} x ${+r.des} mm`],["Forma",r.forma],["Cavidades (eje x desarrollo)",`${r.cavEje} x ${r.cavDes}`],["Dientes",r.dientes],["Material",r.material],["Precio cotizado",`${dinero(p.precio)} ${p.moneda}`],["Entrega esperada",fecha]];
   const td="border:1px solid #d0d3dc;padding:4px 12px";
-  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}.${trazo||COTPROV[r.folio]?` Adjunto ${[trazo?"el trazo de suaje":"",COTPROV[r.folio]?"su cotización":""].filter(Boolean).join(" y ")}.`:""}</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
-  const borrador=await borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,[...(trazo?[[trazo.name||`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`,trazo]]:[]),...cotizacionProveedor(r.folio)],"Pedido");
-  borrador.aviso=faltaCotizacion(r.folio);return borrador;
+  const html=`<html><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#1a1d26"><p>${saludo()}:</p><p>Favor de proceder con la fabricación y el envío a planta de la siguiente herramienta${p.numero?`, según su cotización #${esc(p.numero)}`:""}.${trazo?" Adjunto el trazo de suaje.":""}</p><table style="border-collapse:collapse;font-size:11pt">${tabla.map(([k,v])=>`<tr><td style="${td};background:#f4f5f8"><b>${esc(k)}</b></td><td style="${td}">${esc(v)}</td></tr>`).join("")}</table><p>Quedamos atentos a su confirmación. Gracias.</p><p>Atentamente,<br>${esc(window.eticomUsuario||"")}<br>ETICOM S.A. de C.V.</p></body></html>`;
+  return borradorEml(r,p.prov,`CONFIRMACIÓN DE PEDIDO ${+r.eje}X${+r.des} MM ${r.forma} · COTIZACIÓN #${p.numero} · ${r.folio}`,html,trazo?[[trazo.name||`Trazo_${r.folio}_${+r.eje}x${+r.des}.pdf`,trazo]]:[],"Pedido");
 }
 // Aviso de cancelación: de la solicitud de cotización o del pedido ya confirmado, con los mismos documentos que recibió el proveedor
 async function makeCancelacion(r){
@@ -958,10 +957,6 @@ function parecidos(c,eje,des){
     return {no:t.no,medida:t.vals[iM],cavEje:t.vals[iE]||"",cavDes:t.vals[iD]||"",dientes:t.vals[iT]||"",prod:t.vals[iP]||"",status:t.status,dif:de+dd}})
     .filter(Boolean).sort((a,b)=>a.dif-b.dif).slice(0,10);
 }
-// Cotización del proveedor para adjuntarla al pedido (solo mientras la pantalla está abierta; no se guarda en la base)
-const COTPROV={};
-const cotizacionProveedor=folio=>(COTPROV[folio]||[]).map(a=>[a.name,a]);
-const faltaCotizacion=c=>{if(!COTPROV[c])return "La cotización del proveedor no está en esta pantalla: arrástrala otra vez en la casilla «Cotización» o agrégala al borrador en Outlook."};
 const DISENOS={}; // PDF de diseño elegido para el correo (solo en pantalla, no se guarda)
 const COTEJOS={}; // cruce de la última cotización leída (solo en pantalla, no se guarda)
 const abierto=r=>!["Disponible","Cancelada"].includes(r.status);
@@ -1273,11 +1268,10 @@ async function makeCorreosPlaca(r){
 async function makeConfirmacionPlaca(r,p){
   if(!p.numero)throw new Error("Captura el número de cotización del proveedor: va en la confirmación.");
   const plural=r.modelos.reduce((n,m)=>n+(m.planos||[]).length,0)>1,fecha=p.entrega?new Date(p.entrega+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long",year:"numeric"}):"";
-  const html=cuerpoCorreo(`<p>Gracias. Favor de proceder con ${r.rep?"la reposición y ":"la fabricación y "}el envío ${plural?"de las placas":"de la placa"}, según su cotización ID ${esc(p.numero)}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}${COTPROV[r.folio]?" y su cotización":""}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],...(r.rep?[["Trabajo","Reposición"],["Número de placa",r.rep.grabado]]:[]),["Número de cotización",p.numero],["Precio cotizado",`${dinero(p.precio)} ${p.moneda}`],["Promesa de envío",fecha]])}${bloquesModelos(r)}<p>Quedamos atentos a su confirmación. Gracias.</p>`);
-  // Al pedido van los planos mecánicos y la cotización del proveedor (ya no la solicitud de cotización)
-  const adjuntos=[...await planosDe(r).catch(()=>[]),...cotizacionProveedor(r.folio)];
-  const borrador=await borradorEml(r,p.prov,`PEDIDO ${asuntoModelos(r)} · COTIZACIÓN ID ${p.numero} · ${r.folio}`,html,adjuntos,"Pedido");
-  borrador.aviso=faltaCotizacion(r.folio);return borrador;
+  const html=cuerpoCorreo(`<p>Gracias. Favor de proceder con ${r.rep?"la reposición y ":"la fabricación y "}el envío ${plural?"de las placas":"de la placa"}, según su cotización ID ${esc(p.numero)}. Adjunto ${plural?"los planos mecánicos":"el plano mecánico"}.</p>${tablaHtml([["Número de solicitud ETICOM",r.folio],...(r.rep?[["Trabajo","Reposición"],["Número de placa",r.rep.grabado]]:[]),["Número de cotización",p.numero],["Precio cotizado",`${dinero(p.precio)} ${p.moneda}`],["Promesa de envío",fecha]])}${bloquesModelos(r)}<p>Quedamos atentos a su confirmación. Gracias.</p>`);
+  // Al pedido van solo los planos mecánicos (como el trazo en suajes), sin solicitud de cotización
+  const adjuntos=await planosDe(r).catch(()=>[]);
+  return borradorEml(r,p.prov,`PEDIDO ${asuntoModelos(r)} · COTIZACIÓN ID ${p.numero} · ${r.folio}`,html,adjuntos,"Pedido");
 }
 async function makeCancelacionPlaca(r){
   const elegida=(r.cots||[]).find(c=>c.elegida),cot=elegida||(r.cots||[])[0],provs=elegida?.prov?[elegida.prov]:r.proveedores||[];
@@ -1391,8 +1385,6 @@ async function openSol(id){
     try{
       error("Leyendo…");
       const c=await leerCorreo(entrada),texto=c.asunto+"\n"+c.texto;
-      // La cotización que se va a adjuntar al pedido: los PDF del correo; si no trae, el archivo tal cual
-      if(etapa==="cot"&&esArchivo)COTPROV[r.folio]=c.archivosPdf?.length?c.archivosPdf.map(a=>new File([a.bytes],a.nombre,{type:"application/pdf"})):[entrada];
       // El correo se lee pero todavía no se guarda como archivo (etapa posterior).
       const sinArchivo="El correo se leyó, pero el archivo no se guardó.";
       if(etapa==="cot"){

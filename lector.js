@@ -35,7 +35,7 @@
     if (nombre) {
       sal.adjuntos.push(nombre);
       if (/\.pdf$/i.test(nombre) && /base64/i.test(h["content-transfer-encoding"] || "")) {
-        try { const b = bytesDe(atob(cuerpo.replace(/[^A-Za-z0-9+/=]/g, ""))); sal.pdfs.push(b); sal.archivosPdf.push({ nombre, bytes: b.slice() }); } catch (e) {}
+        try { sal.pdfs.push(bytesDe(atob(cuerpo.replace(/[^A-Za-z0-9+/=]/g, "")))); } catch (e) {}
       }
       return;
     }
@@ -79,20 +79,20 @@
       const uni = partes.get(`${base}__substg1.0_${id}001F`), ansi = partes.get(`${base}__substg1.0_${id}001E`);
       return uni ? decodificar(new Uint8Array(uni), "utf-16le") : ansi ? decodificar(new Uint8Array(ansi), "windows-1252") : "";
     };
-    const adjuntos = [], pdfs = [], archivosPdf = [];
+    const adjuntos = [], pdfs = [];
     for (const ruta of partes.keys()) {
       const base = ruta.match(/^__attach_version1\.0_#[0-9A-F]+\/(?=__substg1\.0_37010102$)/i)?.[0];
       if (!base) continue;
       const nombre = campo(base, "3707") || campo(base, "3704");
       adjuntos.push(nombre);
-      if (/\.pdf$/i.test(nombre)) { pdfs.push(new Uint8Array(partes.get(ruta))); archivosPdf.push({ nombre, bytes: new Uint8Array(partes.get(ruta)).slice() }); }
+      if (/\.pdf$/i.test(nombre)) pdfs.push(new Uint8Array(partes.get(ruta)));
     }
     const cuerpo = campo("", "1000");
     // En los reenviados, el proveedor aparece dentro del cuerpo: se conservan todos los correos que se mencionan
     const de = [campo("", "0C1A"), ...(cuerpo.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [])].join(" ");
     const deLosPdf = [];
     for (const b of pdfs.slice(0, 5)) deLosPdf.push(await textoPdf(b));
-    return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), adjuntos, archivosPdf };
+    return { de, asunto: campo("", "0037"), texto: [cuerpo, ...deLosPdf].join("\n"), adjuntos };
   }
 
   // Dato de un formato PDF por posición: lo que está en el mismo renglón, a la derecha de «Etiqueta:».
@@ -123,11 +123,11 @@
     const bytes = new Uint8Array(await archivo.arrayBuffer());
     let crudo = "";
     for (let i = 0; i < bytes.length; i += 32768) crudo += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
-    const sal = { plano: "", html: "", adjuntos: [], pdfs: [], archivosPdf: [] };
+    const sal = { plano: "", html: "", adjuntos: [], pdfs: [] };
     recorrer(crudo, sal);
     const { h } = partir(crudo);
     const cabecera = v => palabras(decodificar(bytesDe(v || ""), "utf-8"));
-    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: [sinHistorial(sal.plano.trim() ? sal.plano : sal.html), ...(await Promise.all(sal.pdfs.slice(0, 3).map(textoPdf)))].join("\n"), adjuntos: sal.adjuntos, archivosPdf: sal.archivosPdf };
+    return { de: cabecera(h.from), asunto: cabecera(h.subject), texto: [sinHistorial(sal.plano.trim() ? sal.plano : sal.html), ...(await Promise.all(sal.pdfs.slice(0, 3).map(textoPdf)))].join("\n"), adjuntos: sal.adjuntos };
   };
 
   const numero = s => {
