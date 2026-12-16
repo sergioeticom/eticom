@@ -139,3 +139,10 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - (16 dic) Guía: se reporta una sola vez (sql/43). Después se oculta la captura a mano y no se puede arrastrar ni sustituir; solo actualizar estado. Consecuencia: no se puede agregar el tramo Local ni corregir un número mal tecleado.
 
 - (16 dic) Suajes: al guardar la solicitud se descarga el borrador, como en placas. El usuario quiere que abra directo en Outlook como mensaje nuevo: hoy se logra marcando en Chrome 'Abrir siempre archivos de este tipo' para .eml. Crear el borrador directo en el buzón requeriría conectar Microsoft 365 (etapa de Edge Functions).
+
+## 16 dic 2026: base vaciada para entregar a Sistemas
+- Borrado (autorizado): solicitudes y todo lo suyo, historial, auditoria y TODAS las listas de herramientas (suajes, placas, cilindros magneticos e impresores, sellos sonrisa, folding carton, serigrafia). Folios reiniciados.
+- Se conservan: usuarios, vendedores, proveedores, correos, materiales, acabados, aplicaciones, tipos de suaje, causas, definicion de listas. Las tablas autorizados/catalogos/documentos no se tocaron.
+- Respaldo de todas las tablas et_ de antes del borrado: esquema respaldo_20261216 en la base (la pagina no lo ve). Borrarlo cuando ya no haga falta.
+- Falta: cargar de nuevo las listas de herramientas; quitar el modo de pruebas (localStorage correoPruebas) en los navegadores; subir la rama a GitHub (pendiente de autorizacion).
+- Los pendientes anteriores sobre datos (consecutivos a confirmar, impresores FA6/FA10) aplican al volver a cargar las listas.
