@@ -125,3 +125,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Todas las zonas de adjuntar aceptan arrastrar y soltar. En placas se pueden soltar varios planos a la vez.
 - El producto se lee del plano por posición (lector.js, campoPdf) y se toma del primer archivo. Si otro plano de la misma etiqueta no cuadra en consecutivo o producto, sale un aviso (no bloquea). PENDIENTE: el usuario va a confirmar si esa regla siempre aplica y si el producto viene siempre igual en los planos.
 - Cliente y vendedor NO se llenan desde el plano (catálogo o teclado).
+
+- (16 dic) Correo de PEDIDO (suajes y placas): adjunta planos/trazo + cotización del proveedor; ya NO la solicitud de cotización. La cotización se toma del archivo arrastrado en la casilla «Cotización» y solo vive mientras la pantalla está abierta (no se guarda). PENDIENTE: decidir si se guarda en la base para que no se pierda al recargar o al cambiar de computadora.
