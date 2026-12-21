@@ -51,29 +51,41 @@ const CSS = `
 #armSec .layouts thead th{background:var(--dark);color:#fff}
 #armSec .layouts td{white-space:normal;border:1px solid #73879a;padding:6px 10px}
 #armSec .layouts .file{font-weight:700;text-align:center;font-size:18px}
-#armSec .arm-tiras{display:grid;gap:14px;margin:12px 0}
+#armSec .arm-tiras{display:grid;gap:8px;margin:6px 0}
+#armSec .arm-fams{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#armSec .arm-fams .tab small{opacity:.75;font-weight:400}
+#armSec .arm-hojas{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0;font-size:13px}
+#armSec .arm-hojas button{min-width:40px;font-size:16px;line-height:1;padding:4px 10px}
+#armSec .armados-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 12px}
+#armSec .armados-resumen h2{margin:0;font-size:18px}
+#armSec .armados-resumen p{margin:0;font-size:13px}
+#armSec .arm-tira header{padding:4px 12px}
+#armSec .arm-rail{padding:6px 12px}
+#armSec .arm-eje{margin-bottom:4px}
+#armSec .arm-eje b{font-size:17px}
+#armSec .arm-des b{font-size:13px}
 #armSec .arm-tira{border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#1b1e27);padding:0;overflow:hidden;break-inside:avoid;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-#armSec .arm-tira header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+#armSec .arm-tira header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 12px;font-size:13px;border-bottom:1px solid var(--line)}
 #armSec .arm-tira .num{font-family:var(--disp);letter-spacing:.06em;font-size:15px;color:var(--orange)}
 #armSec .arm-tira .chip{background:var(--dark);color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;print-color-adjust:exact}
 #armSec .arm-tira .arch{font-weight:700}
 #armSec .arm-tira .met{color:var(--muted)}
 #armSec .arm-tira .tot{margin-left:auto;color:var(--muted)}
-#armSec .arm-rail{background:#1a1d26;padding:10px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-rail{background:#1a1d26;padding:6px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-cels{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
-#armSec .arm-eje{display:flex;align-items:center;gap:10px;color:#ff4d4d;margin:0 0 8px 34px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-#armSec .arm-eje b{font-family:var(--disp);font-size:22px;letter-spacing:.2em;line-height:1}
+#armSec .arm-eje{display:flex;align-items:center;gap:10px;color:#ff4d4d;margin:0 0 4px 34px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-eje b{font-family:var(--disp);font-size:17px;letter-spacing:.2em;line-height:1}
 #armSec .arm-eje i{font-style:normal;font-size:20px;line-height:1}
 #armSec .arm-eje::before,#armSec .arm-eje::after{content:"";flex:1;border-top:2px solid #ff4d4d}
 #armSec .arm-cuerpo{display:flex;gap:8px;align-items:stretch}
 #armSec .arm-des{width:26px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;color:#ff4d4d;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-des i{font-style:normal;font-size:20px;line-height:1}
-#armSec .arm-des b{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--disp);font-size:16px;letter-spacing:.2em;white-space:nowrap}
-#armSec .arm-cel{min-height:96px}
-#armSec .arm-cel{flex:1 1 92px;min-width:84px;max-width:190px;background:var(--paper);color:var(--tinta);border-radius:12px;padding:6px 8px 7px;display:grid;gap:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.35);position:relative;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-#armSec .arm-cel .cav{font-size:10px;opacity:.7;letter-spacing:.08em}
+#armSec .arm-des b{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--disp);font-size:11px;letter-spacing:.08em;white-space:nowrap}
+#armSec .arm-cel{min-height:0}
+#armSec .arm-cel{flex:1 1 92px;min-width:84px;max-width:190px;background:var(--paper);color:var(--tinta);border-radius:12px;padding:4px 8px 5px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.35);position:relative;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-cel .cav{font-size:10px;opacity:.7;letter-spacing:.08em;flex:0 0 100%}
 #armSec .arm-cel .sku{position:absolute;top:5px;right:8px;font-size:11px;font-weight:700;background:rgba(255,255,255,.55);border-radius:6px;padding:0 5px}
-#armSec .arm-cel b{font-size:12.5px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#armSec .arm-cel b{flex:0 0 100%;font-size:12.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 #armSec .arm-cel .pz{font-size:12px;font-weight:700}
 #armSec .arm-cel .ext{font-size:10.5px;font-weight:700;color:#0d4d0d;background:#48ff29;border-radius:4px;padding:0 5px;justify-self:start;print-color-adjust:exact}
 #armSec .arm-cel .ext.menos{background:#ffb3b3;color:#7a1010}
@@ -121,6 +133,26 @@ const CSS = `
 .arm-sug .si{color:light-dark(#22703f,#7fd29b);font-weight:700}
 .arm-sug .no{color:var(--muted)}
 #armSec .titulo-armado,#armSec .titulo-individual{display:none}
+#armSec.arm-hoja3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+#armSec.arm-hoja3>.ch,#armSec.arm-hoja3 .arm-kpis,#armSec.arm-hoja3 [data-id=head] small,#armSec.arm-hoja3 .armados-resumen h2,#armSec.arm-hoja3 .armados-resumen button,#armSec.arm-hoja3 .arm-edicion span,#armSec.arm-hoja3 .medida-configurada>p.ok,#armSec.arm-hoja3 .medida-configurada>p:not(.ok):not(.warn){display:none}
+#armSec.arm-hoja3>[data-id=head]{order:1}
+#armSec.arm-hoja3>.arm-tabs{order:2}
+#armSec.arm-hoja3>.arm-bar{order:3;margin-left:auto}
+#armSec.arm-hoja3>[data-id=view],#armSec.arm-hoja3>footer{order:4;flex:0 0 100%}
+#armSec.arm-hoja3 .arm-bar button,#armSec.arm-hoja3 .arm-tabs .tab{padding:4px 10px;min-height:0;font-size:13px}
+#armSec.arm-hoja3 .armados-resumen:not(:has(p)){display:none}
+#armSec.arm-hoja3 .medida-configurada{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+#armSec.arm-hoja3 .medida-configurada>.arm-tiras,#armSec.arm-hoja3 .medida-configurada>details{flex:0 0 100%}
+#armSec.arm-hoja3 .warn{padding:2px 8px;font-size:12px;margin:2px 0}
+#armSec.arm-hoja3 .arm-opbar{margin:2px 0}
+#armSec.arm-hoja3 .arm-opcion-activa{margin:4px 0;padding:6px 12px}
+#armSec.arm-hoja3 .arm-fams{margin:4px 0}
+#armSec.arm-hoja3 .ch h2{font-size:15px;margin:0}
+#armSec.arm-hoja3 [data-id=head] h1{font-size:18px;margin:0}
+#armSec.arm-hoja3 .arm-bar{margin:2px 0}
+#armSec.arm-hoja3 .medida-configurada>h2:first-child,#armSec.arm-hoja3 .medida-configurada>h2:first-child+p{display:none}
+#armSec.arm-hoja3 .medida-configurada{padding-top:6px;padding-bottom:6px}
+#armSec.arm-hoja3 .medida-configurada>p{margin:2px 0}
 @media(max-width:720px){#armSec section{padding:12px}}
 @media print{
 body.arm-imprimiendo>*:not(#armSec):not(header.top){display:none!important}
@@ -129,7 +161,7 @@ body.arm-imprimiendo header.top{padding:0 0 6px}
 body.arm-imprimiendo header.top img{width:58mm!important}
 body.arm-imprimiendo header.top .dots{display:none}
 #armSec{max-width:none;padding:0}
-#armSec .arm-bar,#armSec .arm-tabs,#armSec .arm-opbar,#armSec .arm-edicion,#armSec .arm-nuevo,#armSec .arm-cel .mv,#armSec details,#armSec .edit,#armSec footer,#armSec button,#armSec .arm-kpis,#armSec .armados-resumen,#armSec .ch{display:none!important}
+#armSec .arm-bar,#armSec .arm-tabs,#armSec .arm-opbar,#armSec .arm-hojas,#armSec .arm-fams,#armSec .arm-edicion,#armSec .arm-nuevo,#armSec .arm-cel .mv,#armSec details,#armSec .edit,#armSec footer,#armSec button,#armSec .arm-kpis,#armSec .armados-resumen,#armSec .ch{display:none!important}
 #armSec section{padding:5px;margin:3px}
 #armSec article{overflow:visible}
 #armSec th,#armSec td{padding:4px;font-size:10px}
@@ -160,7 +192,7 @@ section.medida-configurada{}
 `;
 const HTML = `
 <div class="ch"><h2>Armados de impresión digital</h2><p>Abre el pedido en Word, escribe el número de suaje de cada medida para traer sus cavidades al eje (listas Digital México, Digital MTY y Suajes Láser Digital) y calcula los armados.</p></div>
-<div class="bar arm-bar"><button type="button" data-id="requestClear">Borrar datos del pedido</button><button type="button" onclick="ARM.openOrder()">Nuevo pedido</button><button type="button" class="go" onclick="ARM.save()">Guardar pedido</button></div>
+<div class="bar arm-bar"><button type="button" data-id="requestClear">Borrar datos del pedido</button><button type="button" onclick="ARM.openOrder()">Nuevo pedido</button><button type="button" onclick="ARM.print()">Imprimir / PDF</button><button type="button" class="go" onclick="ARM.save()">Guardar pedido</button></div>
 <div data-id="head"></div>
 <nav class="arm-tabs" data-nav aria-label="Pasos de armados"><button class="tab" type="button" onclick="ARM.show(0)">01 · Grupos</button><button class="tab" type="button" onclick="ARM.show(1)">02 · SKU</button><button class="tab" type="button" onclick="ARM.todo()">03 · Armados</button></nav>
 <div data-id="view"></div>
@@ -535,7 +567,7 @@ function setCap(i,v){let n=Number(v);if(v&&(!Number.isInteger(n)||n<1||n>32)){al
 guardarCavidades(groups[i].key,n);dirty=true;regroup();summary()}
 function summary(){let r=leerPedido().rows;$('head').innerHTML='<small>PEDIDO · '+E(leerPedido().folio)+'</small><h1>'+E(leerPedido().client||'Pedido en blanco')+'</h1><div class="arm-kpis">'+[['Etiquetas',F(sum(r))],['SKU',r.length],['Medidas',new Set(r.map(x=>x.size)).size],['Grupos con cavidades',groups.filter(g=>g.n).length+' / '+groups.length]].map(([l,v])=>'<div class="k"><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div>'}
 function show(p){
-page=p;regroup();if(reviewKey&&!groups.some(g=>g.key===reviewKey))reviewKey=null;summary();R.querySelectorAll('[data-nav] button').forEach((b,i)=>b.setAttribute('aria-selected',String(p===i)))
+page=p;R.classList.toggle('arm-hoja3',p===2);regroup();if(reviewKey&&!groups.some(g=>g.key===reviewKey))reviewKey=null;summary();R.querySelectorAll('[data-nav] button').forEach((b,i)=>b.setAttribute('aria-selected',String(p===i)))
 let r=leerPedido().rows
 if(p===0)$('view').innerHTML='<section><h2>Configuración por medida y acabado</h2><p>Escribe el número de suaje de cada grupo (o captura las cavidades al eje a mano) y elige «Ver distribución» para calcular una medida. Puedes comparar las cantidades pedidas con la producción de cada SKU.</p>'+table(['Medida · mm','Acabado','Suaje','Material','SKU','Millares','No. de suaje','Al eje','Detalle'],groups.map((g,i)=>[E(g.size),E(g.finish),E(g.die),E(g.stock==='COUCHÉ'?'Couché':g.stock),g.items.length,F(sum(g.items)/1000),celdaSuaje(g,i),'<input aria-label="Cavidades grupo '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)">','<button onclick="ARM.detail('+i+')">Ver SKU</button> <button class="go" onclick="ARM.reviewGroup('+i+')">Ver distribución</button>']))+'<p>«Sin laminado» y «sin acabado» se agrupan como sin acabado. Los grupos de un solo SKU se calculan por armado directo.</p><div class="row"><button class="go" onclick="ARM.todo()">Calcular todas las medidas</button><button onclick="ARM.show(1)">Revisar partidas</button><button onclick="ARM.print()">Imprimir resumen</button></div></section>'
 if(p===1)detail(-1)
@@ -564,6 +596,22 @@ used.add(hex)
 let ink=hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.49).toString(16).padStart(2,'0')).join('')
 return '--paper:#'+hex+';--tinta:#'+ink
 }}
+// Para casi no hacer scroll: una pestaña por familia (medida) y las tiras de armados se reparten en hojas con flechas.
+const hojas=new Map()
+let imprimiendoTodo=false
+let pHoja=0,medido=false
+function armadosPorHoja(){return pHoja||Math.max(2,Math.min(6,Math.floor((window.innerHeight-340)/150)))}
+function paginaTiras(g,gi,arr){
+  if(imprimiendoTodo)return '<div class="arm-tiras">'+arr.join('')+'</div>'
+  const P=armadosPorHoja(),total=Math.max(1,Math.ceil(arr.length/P)),h=Math.min(hojas.get(g.key)||0,total-1)
+  hojas.set(g.key,h)
+  const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span>Hoja <b>'+(h+1)+'</b> de '+total+' · armados '+(h*P+1)+' a '+Math.min(arr.length,(h+1)*P)+' de '+arr.length+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
+  return nav+'<div class="arm-tiras">'+arr.slice(h*P,(h+1)*P).join('')+'</div>'
+}
+function pestanasFamilias(clave){
+  if(groups.length<2)return ''
+  return '<div class="arm-fams">'+groups.map((g,i)=>'<button class="tab" type="button" aria-selected="'+(g.key===clave)+'" onclick="ARM.reviewGroup('+i+')">'+E(g.size)+' mm<small> · '+E(g.finish)+(g.stock&&g.stock!=='COUCHÉ'?' · '+E(g.stock):'')+' · '+g.items.length+' SKU</small></button>').join('')+'</div>'
+}
 function barraEdicion(g,gi,r){
   const aviso=avisoManual.get(g.key)||''
   avisoManual.delete(g.key)
@@ -767,6 +815,7 @@ function panelOpciones(aj){
 function plan(){
 const ajuste=resolverAjuste()
 const colorFor=paletteGenerator(),colorSkuGen=paletteGenerator(),coloresSku=new Map(),colorSku=id=>{if(!coloresSku.has(id))coloresSku.set(id,colorSkuGen(id));return coloresSku.get(id)}
+const clave=imprimiendoTodo?null:(reviewKey||(groups[0]&&groups[0].key)),tirasArr=[]
 let orderExtra=0
 let html='',direct=0,rounding=0,no=0,produced=0,over=0,reduced=0,pending=0
 for(let [index,g] of groups.entries()){
@@ -782,7 +831,7 @@ if(n && ![g.size,g.die,g.finish,g.stock].includes(pendingField)){
       for(const [sku,k] of parts)orderExtra+=Math.max(0,t*k-sku.q)
   }
 }
-if(reviewKey && g.key!==reviewKey)continue
+if(clave && g.key!==clave)continue
 const tituloImpreso=E(g.size)+' mm · '+n+(n===1?' cavidad':' cavidades')+' al eje'
 html+='<section class="'+(n?'medida-configurada':'')+'"><h2>'+[g.size+' mm',g.finish,g.die].map(E).join(' · ')+'</h2><p>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+' · '+g.items.length+' SKU · '+F(sum(g.items))+' etiquetas</p>'+(n?'<h2 class="titulo-individual">'+tituloImpreso+'</h2>':'')
 if([g.size,g.die,g.finish,g.stock].includes(pendingField)){pending+=sum(g.items);html+='<div class="warn">Completa los datos por revisar en «02 · SKU» para calcular este grupo.</div></section>';continue}
@@ -819,7 +868,7 @@ let file=g.size.replace(' × ','X')+'-'+ct
 for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRounding+=prod-a.q;plus+=Math.max(0,prod-a.q);if(!t)pending+=a.q;else minus+=Math.max(0,a.q-prod)
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
-tiras+=tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot,edit:manual.has(g.key),skus:r.plans.flatMap((p,i)=>p.parts.map(([x])=>[x.id,x.name,i+1,p.slot]))},index,slot)
+tirasArr.push(tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot,edit:manual.has(g.key),skus:r.plans.flatMap((p,i)=>p.parts.map(([x])=>[x.id,x.name,i+1,p.slot]))},index,slot))
 body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
@@ -827,10 +876,11 @@ html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas 
 const raised=audit.filter(row=>Number(row[6].replaceAll(',',''))>Number(row[5].replaceAll(',',''))).sort((a,b)=>a[0]-b[0])
 if(raised.length)html+='<p>SKU con aumento · '+raised.map(row=>markAudit(row)[0]).join(', ')+'</p>'
 if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distribución encontrada dentro del tiempo de cálculo.</p>'
-html+=''+barraEdicion(g,index,r)+'<div class="arm-tiras">'+tiras+'</div><details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
+html+=''+barraEdicion(g,index,r)+paginaTiras(g,index,tirasArr)+'<details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
-html+=(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'<div class="sin-diferencias">Diferencias · 0 piezas</div>')+'<details><summary>Verificar todos los SKU</summary>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
-$('view').innerHTML=panelOpciones(ajuste)+'<section class="armados-resumen"><h2>'+(reviewKey?E(groups.find(g=>g.key===reviewKey).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html}
+html+='<details class="arm-detalle"><summary>Diferencias y verificación'+(diff.length?' · '+diff.length+' con diferencia':' · 0 piezas')+'</summary>'+(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'')+'<h3>Todos los SKU</h3>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
+$('view').innerHTML=panelOpciones(ajuste)+pestanasFamilias(clave)+'<section class="armados-resumen"><h2>'+(clave?E(groups.find(g=>g.key===clave).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html
+if(!imprimiendoTodo&&!medido){const c=$('view').querySelector('.arm-tiras'),tr=c&&c.querySelector('.arm-tira');if(c&&tr){const libre=window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-24,p=Math.max(1,Math.min(8,Math.floor(libre/(tr.offsetHeight+8))));if(p!==pHoja){pHoja=p;medido=true;try{plan()}finally{medido=false}}}}}
 window.addEventListener('beforeprint',()=>R.querySelectorAll('[data-id="view"] details').forEach(d=>d.open=true))
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 
@@ -904,7 +954,7 @@ SUG.addEventListener('click',e=>{const b=e.target.closest('.arm-op');if(b)elegir
 document.addEventListener('click',e=>{if(!SUG.hidden&&!e.target.closest('.arm-sug,.arm-suaje'))cerrarSug()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrarSug()})
 window.addEventListener('scroll',e=>{if(!SUG.hidden&&!SUG.contains(e.target))cerrarSug()},true)
-window.addEventListener('beforeprint',()=>{if(R.offsetParent)document.body.classList.add('arm-imprimiendo')})
+window.addEventListener('beforeprint',()=>{if(R.offsetParent){document.body.classList.add('arm-imprimiendo');if(page===2){imprimiendoTodo=true;show(2)}}})
 // Arrastrar y soltar con el mouse o el dedo (no usa el arrastre nativo del navegador, que falla en varios equipos).
 let arr=null
 function limpiarArrastre(){
@@ -942,8 +992,10 @@ window.addEventListener('pointerup',e=>{
   else if(!celda&&riel)ARM.intercambiar(a.gi,a.id,Number(riel.dataset.gi),null,Number(riel.dataset.slot))
 })
 window.addEventListener('pointercancel',limpiarArrastre)
-window.addEventListener('afterprint',()=>document.body.classList.remove('arm-imprimiendo'))
+{let tr;window.addEventListener('resize',()=>{clearTimeout(tr);tr=setTimeout(()=>{if(page===2&&R.offsetParent){pHoja=0;show(2)}},250)})}
+window.addEventListener('afterprint',()=>{document.body.classList.remove('arm-imprimiendo');if(imprimiendoTodo){imprimiendoTodo=false;show(2)}})
 window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.stringify(datosPedido);modo=m;manual.clear();show(2)},
+  hoja:(gi,d)=>{const k=groups[gi].key;hojas.set(k,Math.max(0,(hojas.get(k)||0)+d));show(2)},
   editar:gi=>{const g=groups[gi],plans=ultimoPlan.get(g.key)||[],asign={};let l=0
     for(const p of plans){l++;for(const [x] of p.parts)asign[x.id]=l}
     for(const x of g.items)if(!asign[x.id])asign[x.id]=++l

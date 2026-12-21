@@ -188,3 +188,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 
 - Regla del 10% corregida (Sergio): se aplica por FAMILIA (misma medida, acabado, suaje y material); ya no hay un 10% global del pedido. El cuadro de opciones tiene una fila por familia y las Opciones 2 y 3 se calculan por separado en cada una.
 - Arrastrar etiquetas: se cambio el arrastre nativo del navegador (fallaba) por arrastre con el puntero (mouse o dedo); probado con arrastre real. Ya no hace falta pulsar 'Editar armados' antes. Si el cambio no cabe en las cavidades, avisa en rojo.
+
+- Hoja 03 sin scroll: una pestaña por medida (familia), los armados se reparten en hojas con flechas ◄ ► (la cantidad por hoja se ajusta a la altura de la pantalla), encabezado compacto en una sola fila y tabla de diferencias plegada. Al imprimir salen todos los armados de todas las medidas.
