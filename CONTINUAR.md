@@ -175,3 +175,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Tablas de Grupos/SKU/Armados más compactas, y se quitó el botón "Casos especiales" de las hojas 01 y 03.
 
 - Opción 2 corregida (Sergio): solo quita cavidades en medidas con varios SKU; las medidas de un solo SKU conservan todas las cavidades del suaje aunque corran más metros. Si así no llega al 10%, lo avisa y sugiere la Opción 3.
+
+- Opción 2 (ajuste 2, con el pedido de prueba 150863): la reducción de cavidades se aplica por armado, no por medida completa. Solo bajan los armados con varios SKU (5 a 4 cavidades); un armado de un solo SKU (SOPES) conserva las 5 cavidades del suaje.

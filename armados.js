@@ -574,7 +574,14 @@ function gruposActivos(){return groups.filter(g=>g.n&&![g.size,g.die,g.finish,g.
 function distribucionGrupo(g,n,solos){
   const resto=g.items.filter(x=>!solos.has(x.id)),aparte=g.items.filter(x=>solos.has(x.id))
   const r=resto.length?groupDistribution({...g,items:resto},n):{plans:[],cost:[0,0,0,0,0,0,0],limited:false}
-  return {...r,plans:[...r.plans,...aparte.map(x=>({t:Math.ceil(x.q/n),parts:[[x,n]]}))]}
+  let plans=r.plans
+  if(n<g.n)plans=plans.map(p=>{
+    // Un armado de un solo SKU conserva todas las cavidades del suaje; solo se quitan en los armados con varios SKU.
+    if(!p.t||p.parts.length!==1)return p
+    const [x]=p.parts[0],t2=Math.ceil(x.q/g.n),e2=t2*g.n-x.q,e1=p.t*p.parts[0][1]-x.q
+    return e2<=x.q&&e2<=e1?{t:t2,parts:[[x,g.n]],cav:g.n}:p
+  })
+  return {...r,plans:[...plans,...aparte.map(x=>({t:Math.ceil(x.q/n),parts:[[x,n]]}))]}
 }
 function evaluarGrupo(g,n,solos){
   const k=g.key+'|'+n+'|'+g.items.filter(x=>solos.has(x.id)).map(x=>x.id).join(',')
@@ -666,11 +673,11 @@ function panelOpciones(aj){
       :'<p class="ok">Dentro del 10%: '+F(base.extra)+' etiquetas extra ('+pct(base.extra)+') · Máximo permitido: '+F(permitido)+'.</p>'
   }else{
     const cambios=[]
-    if(modo===2)for(const g of aj.activos){const n=aj.ns.get(g.key);if(n<g.n)cambios.push(E(g.size)+' mm · '+E(g.finish)+': de '+g.n+' a '+n+' cavidades')}
+    if(modo===2)for(const g of aj.activos){const n=aj.ns.get(g.key);if(n<g.n)cambios.push(E(g.size)+' mm · '+E(g.finish)+': los armados con varios SKU pasan de '+g.n+' a '+n+' cavidades (los armados de un solo SKU conservan las '+g.n+')')}
     if(modo===3)for(const g of aj.activos)for(const x of g.items)if(aj.solos.has(x.id))cambios.push('SKU '+x.id+' · '+E(x.code||'—')+' · '+E(x.name)+' ('+E(g.size)+' mm): corre solo con '+g.n+' cavidades')
     h+='<div class="'+(aj.logra?'ok':'order-excess')+' arm-opcion-activa" role="status"><strong>'+(modo===2?'Opción 2 · Quitando cavidades':'Opción 3 · Armados + SKU solos')+'</strong><br>'+F(fin.extra)+' etiquetas extra ('+pct(fin.extra)+') · Máximo permitido: '+F(permitido)+'<br>Armados: '+fin.armados+' (con la Opción 1: '+base.armados+') · Metros impresos: '+F(Math.round(fin.metros))+' m ('+(difM>=0?'+':'−')+F(Math.round(Math.abs(difM)))+' m contra la Opción 1)'
       +(aj.logra?'':'<br><strong>Con esta opción todavía pasa del 10%.</strong>'+(modo===2?' Prueba la Opción 3.':' No hay más SKU que separar; revisa el pedido o acepta el excedente.'))
-      +(cambios.length?'<br>'+(modo===2?'Cavidades que se quitan':'SKU que corren por separado')+':<br>'+cambios.join('<br>'):'<br>No hizo falta ningún cambio: la Opción 1 ya está dentro del 10%.')
+      +(cambios.length?'<br>'+(modo===2?'Cavidades que se quitan':'SKU que corren por separado')+':<br>'+cambios.join('<br>'):(aj.logra?'<br>No hizo falta ningún cambio: la Opción 1 ya está dentro del 10%.':''))
       +(modo===2&&aj.logra&&cambios.length?'<br>¿Tampoco quieres quitar cavidades? Prueba la Opción 3.':'')+'</div>'
   }
   return h+'</div>'
@@ -707,14 +714,15 @@ continue
 }
 const r=distribution
 function stats(p){let count=0,ex=0,less=0,missing=0,one=0,two=0,seen=new Set()
-for(let {t,parts} of p.plans){
-if(t){count++;if(parts.reduce((a,v)=>a+v[1],0)!==n)throw Error('Cavidades incompletas')}
+for(let {t,parts,cav} of p.plans){
+const cv=cav||n
+if(t){count++;if(parts.reduce((a,v)=>a+v[1],0)!==cv)throw Error('Cavidades incompletas')}
 for(let [x,k] of parts){
 if(seen.has(x.id))throw Error('SKU en dos armados')
 seen.add(x.id)
 if(!t){missing++;continue}
 let d=t*k-x.q
-const valid=parts.length===1?t===Math.ceil(x.q/n):(x.q===500&&d===500||[-1000,-500,0,1000,2000].includes(d))&&d>=-permission(x)
+const valid=parts.length===1?t===Math.ceil(x.q/cv):(x.q===500&&d===500||[-1000,-500,0,1000,2000].includes(d))&&d>=-permission(x)
 if(!valid||d>x.q||t<=0)throw Error('Cantidad fuera de tolerancia')
 less+=Math.max(0,-d);ex+=Math.max(0,d);if(d===1000)one++;if(d===2000)two++
 }}
@@ -722,14 +730,14 @@ if(seen.size!==g.items.length)throw Error('Faltan SKU')
 return [count,one,two,difference(ex),difference(-less),missing,p.limited?'Parcial':'Completa']}
 stats(r)
 let audit=[],body='',qty=0,minus=0,plus=0,ct=0,groupRounding=0
-for(let {t,parts} of r.plans){
+for(let {t,parts,cav} of r.plans){
 let cells=[],id=t?++no:'Pendiente'
 if(t)ct++
 let file=g.size.replace(' × ','X')+'-'+ct
 for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRounding+=prod-a.q;plus+=Math.max(0,prod-a.q);if(!t)pending+=a.q;else minus+=Math.max(0,a.q-prod)
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
-body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+n+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
+body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
 html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas · '+difference(plus)+' adicionales · '+difference(-minus)+' en reducciones</p>'
