@@ -163,3 +163,13 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - **No hay cambios en la base de datos** (no hay script nuevo en `sql/`). Tampoco se guarda nada de Armados en la base todavía.
 - Probado: pantalla con suajes de ejemplo y con las listas reales (2,794 suajes de las tres listas), elegir suaje, aviso de medida distinta, suaje sin cavidades, cálculo de armados, guardar y volver a abrir el JSON. No probado: imprimir / PDF, importar un Word real de pedido, pantalla de celular.
 - Pendiente (cuando Sergio lo pida): guardar pedidos y armados en la base (tablas `et_` con historial), conectar más datos, definir si un suaje "no disponible" debe advertirse.
+
+
+## 2026-12-21 - Armados: tres opciones cuando el excedente pasa del 10%
+- El 10% se mide sobre **todo el pedido** (como ya estaba). En la hoja 03 aparecen tres pestañas:
+  1. **Opción 1 · Con excedentes**: el cálculo original. Si pasa del 10% sugiere la Opción 2.
+  2. **Opción 2 · Quitando cavidades**: quita cavidades de las medidas donde más excedente se quita por cada metro impreso extra, hasta quedar dentro del 10%. Muestra cuántos metros y armados cuesta de más. Si logra el 10% sugiere la Opción 3.
+  3. **Opción 3 · Armados + SKU solos**: mantiene todas las cavidades y saca de los armados los SKU que más excedente causan; cada uno corre solo, uno tras otro. (El criterio de qué SKU separar lo decidí yo; Sergio pidió revisarlo.)
+- Si ninguna opción logra el 10% lo dice. Las opciones se reinician cuando cambia el pedido. La hoja impresa muestra qué opción se usó.
+- Es solo cálculo en pantalla; no hay cambios en la base. Probado con un pedido de prueba que daba 24.4% (Opción 1), 9.8% (Opción 2, +25 m) y 9.8% (Opción 3). Pendiente revisar con pedidos reales y decidir si la Opción 3 también debe poder separar medidas completas.
+- Tablas de Grupos/SKU/Armados más compactas, y se quitó el botón "Casos especiales" de las hojas 01 y 03.
