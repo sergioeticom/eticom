@@ -146,3 +146,20 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Respaldo de todas las tablas et_ de antes del borrado: esquema respaldo_20261216 en la base (la pagina no lo ve). Borrarlo cuando ya no haga falta.
 - Falta: cargar de nuevo las listas de herramientas; quitar el modo de pruebas (localStorage correoPruebas) en los navegadores; subir la rama a GitHub (pendiente de autorizacion).
 - Los pendientes anteriores sobre datos (consecutivos a confirmar, impresores FA6/FA10) aplican al volver a cargar las listas.
+
+## 2026-12-21 - Datos de prueba restaurados (a peticion de Sergio)
+- Se copiaron de vuelta, desde el respaldo `respaldo_20261216`, las 22 tablas que se habian vaciado (solicitudes, cotizaciones, guias, movimientos, historial, auditoria, suajes, placas, cilindros, sellos, serigrafia, folding, trazos, reposiciones, modelos y planos de placa). Los catalogos y usuarios no se tocaron.
+- Conteos verificados: iguales al respaldo en todas las tablas. Triggers de nuevo habilitados.
+- Folios ajustados para que no choquen: la siguiente solicitud sera SOL-0035 y la siguiente reposicion la 7.
+- Es informacion de PRUEBA, no de produccion. El respaldo sigue intacto en `respaldo_20261216`.
+- Servidor local de consulta: http://localhost:8766/index.html (se levanta con ver.ps1 de la carpeta temporal de la sesion; si se reinicia la computadora hay que volver a iniciarlo).
+
+
+## 2026-12-21 - Nueva sección "Armados" (herramienta de ChatGPT integrada)
+- Botón nuevo **Armados** junto a "Distorsión suajes flexografía" (`index.html`: SECS, TOP, sección `#armSec`, función `montarArmados`). Usa la sesión y los usuarios que ya existen; cualquier usuario con sesión la ve.
+- La herramienta vive en `armados.js` (se carga solo al abrir la sección). Es la lógica de `Eticom_Armados_Sistemas.html` sin cambiar sus reglas de cálculo; solo se cambió el diseño (sistema ETICOM) y se aisló para que no choque con el resto de la página.
+- Cambio de funcionamiento: en cada grupo de medida hay una columna **No. de suaje**. Al escribir, ofrece los suajes de **Digital México, Digital MTY y Suajes Láser Digital** (se leen de las listas ya cargadas, `window.eticomSuajesArmados`, sin función nueva en la base) con su medida, forma y cavidades al eje. Al elegir uno se llenan las cavidades al eje (se pueden corregir a mano). Si la medida del suaje no coincide con la del grupo, avisa en rojo pero no bloquea.
+- El pedido sigue en memoria y se guarda/abre como archivo JSON. El JSON ahora trae, por grupo, `suajeLista` y `suajeNumero` (cada dato en su campo); los JSON anteriores siguen abriendo.
+- **No hay cambios en la base de datos** (no hay script nuevo en `sql/`). Tampoco se guarda nada de Armados en la base todavía.
+- Probado: pantalla con suajes de ejemplo y con las listas reales (2,794 suajes de las tres listas), elegir suaje, aviso de medida distinta, suaje sin cavidades, cálculo de armados, guardar y volver a abrir el JSON. No probado: imprimir / PDF, importar un Word real de pedido, pantalla de celular.
+- Pendiente (cuando Sergio lo pida): guardar pedidos y armados en la base (tablas `et_` con historial), conectar más datos, definir si un suaje "no disponible" debe advertirse.
