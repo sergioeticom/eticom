@@ -173,3 +173,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Si ninguna opción logra el 10% lo dice. Las opciones se reinician cuando cambia el pedido. La hoja impresa muestra qué opción se usó.
 - Es solo cálculo en pantalla; no hay cambios en la base. Probado con un pedido de prueba que daba 24.4% (Opción 1), 9.8% (Opción 2, +25 m) y 9.8% (Opción 3). Pendiente revisar con pedidos reales y decidir si la Opción 3 también debe poder separar medidas completas.
 - Tablas de Grupos/SKU/Armados más compactas, y se quitó el botón "Casos especiales" de las hojas 01 y 03.
+
+- Opción 2 corregida (Sergio): solo quita cavidades en medidas con varios SKU; las medidas de un solo SKU conservan todas las cavidades del suaje aunque corran más metros. Si así no llega al 10%, lo avisa y sugiere la Opción 3.

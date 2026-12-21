@@ -608,22 +608,31 @@ function resolverAjuste(){
   const activos=gruposActivos(),vacio=new Set(),ns=new Map(activos.map(g=>[g.key,g.n])),solos=new Set()
   const base=evaluarTodo(ns,vacio)
   if(modo===2){
-    let cur=base
-    while(cur.extra>permitido){
-      let mejor=null
-      for(const g of activos){
-        const actual=ns.get(g.key),eAct=evaluarGrupo(g,actual,vacio)
-        for(let m=actual-1;m>=1;m--){
-          const e=evaluarGrupo(g,m,vacio)
-          if(e.pendiente&&!eAct.pendiente)continue
-          const ganancia=eAct.extra-e.extra;if(ganancia<=0)continue
-          const costo=e.metros-eAct.metros,punt=costo<=0?Infinity:ganancia/costo
-          if(!mejor||punt>mejor.punt||(punt===mejor.punt&&ganancia>mejor.ganancia))mejor={g,m,punt,ganancia}
+    // Solo se quitan cavidades en las medidas con varios SKU. Las medidas de un solo SKU conservan todas las cavidades
+    // del suaje (aunque corran más metros). Si así no se llega al 10%, se avisa y se sugiere la Opción 3.
+    const reducir=grupos=>{
+      const ns2=new Map(ns);let cur=evaluarTodo(ns2,vacio)
+      while(cur.extra>permitido){
+        let mejor=null
+        for(const g of grupos){
+          const actual=ns2.get(g.key),eAct=evaluarGrupo(g,actual,vacio)
+          for(let m=actual-1;m>=1;m--){
+            const e=evaluarGrupo(g,m,vacio)
+            if(e.pendiente&&!eAct.pendiente)continue
+            const ganancia=eAct.extra-e.extra;if(ganancia<=0)continue
+            const costo=e.metros-eAct.metros,punt=costo<=0?Infinity:ganancia/costo
+            if(!mejor||punt>mejor.punt||(punt===mejor.punt&&ganancia>mejor.ganancia))mejor={g,m,punt,ganancia}
+          }
         }
+        if(!mejor)break
+        ns2.set(mejor.g.key,mejor.m);cur=evaluarTodo(ns2,vacio)
       }
-      if(!mejor)break
-      ns.set(mejor.g.key,mejor.m);cur=evaluarTodo(ns,vacio)
+      return {ns2,cur}
     }
+    const varios=activos.filter(g=>g.items.length>1)
+    let elegido=null
+    if(base.extra>permitido)elegido=reducir(varios)
+    if(elegido)for(const [k,v] of elegido.ns2)ns.set(k,v)
   }
   if(modo===3){
     let cur=base
@@ -806,7 +815,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')cerrarSug()})
 window.addEventListener('scroll',e=>{if(!SUG.hidden&&!SUG.contains(e.target))cerrarSug()},true)
 window.addEventListener('beforeprint',()=>{if(R.offsetParent)document.body.classList.add('arm-imprimiendo')})
 window.addEventListener('afterprint',()=>document.body.classList.remove('arm-imprimiendo'))
-window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modo=m;show(2)},show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
+window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.stringify(datosPedido);modo=m;show(2)},show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
   print:()=>window.print(),cerrar:id=>$(id).close(),todo:()=>{reviewKey=null;show(2)},
   quitarTodos:()=>R.querySelectorAll('[data-id="cutRows"] select').forEach(s=>s.value='0')}
 
