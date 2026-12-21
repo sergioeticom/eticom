@@ -181,3 +181,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Opción 3 corregida: va sacando SKU del armado compartido (el que deja menos excedente en cada paso) hasta quedar dentro del 10%, sin quitar cavidades. Pedido 150863: 5 armados individuales con 5 cavidades, 0 extra.
 
 - Hoja 03 más resumida: el cuadro verde/rojo ahora es una tabla corta (etiquetas extra, máximo 10%, armados, metros; entre paréntesis lo de la Opción 1) y se quitaron los textos largos de explicación.
+
+- Armados con diseño de tiras de etiquetas (una tira por armado, color por SKU, tabla plegada en 'Ver detalle'). Nuevo botón 'Editar armados' por medida: se mueve un SKU a otro armado (arrastrando o con la lista 'Mover a…'); las cavidades y piezas se recalculan solas y los totales y el 10% se actualizan en vivo. 'Volver al cálculo automático' deshace. Se guarda en el JSON del pedido (armadosManuales: una fila por SKU con su armado). Cambiar de opción 1/2/3 borra los armados a mano. Pendiente: probar con Word real, impresión y arrastrar con el mouse (probado con las funciones, no con el arrastre físico).
