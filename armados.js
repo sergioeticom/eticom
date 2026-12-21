@@ -645,20 +645,24 @@ function resolverAjuste(){
     let cur=base
     while(cur.extra>permitido){
       let mejor=null
+      // Se prueba sacar cada SKU que queda en un armado compartido y se elige el que deja menos excedente en total
+      // (aunque un solo paso no baje del 10%, se sigue hasta que quede dentro o ya todos corran solos).
       for(const g of activos){
-        if(g.items.length<2)continue
-        const eAct=evaluarGrupo(g,g.n,solos),porSku=extraPorSku(eAct.plans)
-        const cand=g.items.filter(x=>!solos.has(x.id)&&(porSku.get(x.id)||0)>0&&Math.ceil(x.q/g.n)*g.n-x.q<=x.q).sort((a,b)=>porSku.get(b.id)-porSku.get(a.id)).slice(0,3)
-        for(const x of cand){
+        const libres=g.items.filter(x=>!solos.has(x.id))
+        if(g.items.length<2||libres.length<2)continue
+        const eAct=evaluarGrupo(g,g.n,solos)
+        for(const x of libres){
+          if(Math.ceil(x.q/g.n)*g.n-x.q>x.q)continue
           const nuevo=new Set(solos);nuevo.add(x.id)
           const e=evaluarGrupo(g,g.n,nuevo)
-          const ganancia=eAct.extra-e.extra;if(ganancia<=0)continue
-          const costo=e.metros-eAct.metros,punt=costo<=0?Infinity:ganancia/costo
-          if(!mejor||punt>mejor.punt||(punt===mejor.punt&&ganancia>mejor.ganancia))mejor={x,punt,ganancia}
+          const resto=eAct.extra-e.extra,costo=e.metros-eAct.metros
+          if(!mejor||resto>mejor.resto||(resto===mejor.resto&&costo<mejor.costo))mejor={x,g,resto,costo}
         }
       }
       if(!mejor)break
-      solos.add(mejor.x.id);cur=evaluarTodo(ns,solos)
+      solos.add(mejor.x.id)
+      const libres=mejor.g.items.filter(x=>!solos.has(x.id));if(libres.length===1)solos.add(libres[0].id)
+      cur=evaluarTodo(ns,solos)
     }
   }
   const fin=evaluarTodo(ns,solos)

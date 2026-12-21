@@ -177,3 +177,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Opción 2 corregida (Sergio): solo quita cavidades en medidas con varios SKU; las medidas de un solo SKU conservan todas las cavidades del suaje aunque corran más metros. Si así no llega al 10%, lo avisa y sugiere la Opción 3.
 
 - Opción 2 (ajuste 2, con el pedido de prueba 150863): la reducción de cavidades se aplica por armado, no por medida completa. Solo bajan los armados con varios SKU (5 a 4 cavidades); un armado de un solo SKU (SOPES) conserva las 5 cavidades del suaje.
+
+- Opción 3 corregida: va sacando SKU del armado compartido (el que deja menos excedente en cada paso) hasta quedar dentro del 10%, sin quitar cavidades. Pedido 150863: 5 armados individuales con 5 cavidades, 0 extra.
