@@ -50,6 +50,25 @@ const CSS = `
 #armSec .layouts thead th{background:var(--dark);color:#fff}
 #armSec .layouts td{white-space:normal;border:1px solid #73879a;padding:6px 10px}
 #armSec .layouts .file{font-weight:700;text-align:center;font-size:18px}
+#armSec .arm-tiras{display:grid;gap:14px;margin:12px 0}
+#armSec .arm-tira{border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#1b1e27);padding:0;overflow:hidden;break-inside:avoid;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#armSec .arm-tira header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+#armSec .arm-tira .num{font-family:var(--disp);letter-spacing:.06em;font-size:15px;color:var(--orange)}
+#armSec .arm-tira .chip{background:var(--dark);color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;print-color-adjust:exact}
+#armSec .arm-tira .arch{font-weight:700}
+#armSec .arm-tira .met{color:var(--muted)}
+#armSec .arm-tira .tot{margin-left:auto;color:var(--muted)}
+#armSec .arm-rail{background:#1a1d26;padding:10px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-cels{display:flex;gap:6px;flex-wrap:wrap}
+#armSec .arm-cel{flex:1 1 92px;min-width:84px;max-width:190px;background:var(--paper);color:var(--tinta);border-radius:12px;padding:6px 8px 7px;display:grid;gap:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.35);position:relative;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-cel .cav{font-size:10px;opacity:.7;letter-spacing:.08em}
+#armSec .arm-cel .sku{position:absolute;top:5px;right:8px;font-size:11px;font-weight:700;background:rgba(255,255,255,.55);border-radius:6px;padding:0 5px}
+#armSec .arm-cel b{font-size:12.5px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#armSec .arm-cel .pz{font-size:12px;font-weight:700}
+#armSec .arm-cel .ext{font-size:10.5px;font-weight:700;color:#0d4d0d;background:#48ff29;border-radius:4px;padding:0 5px;justify-self:start;print-color-adjust:exact}
+#armSec .arm-cel .ext.menos{background:#ffb3b3;color:#7a1010}
+#armSec details.arm-detalle{margin:6px 0 10px}
+#armSec details.arm-detalle summary{cursor:pointer;color:var(--muted);font-size:13px}
 #armSec .block{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .block tr:first-child td{border-top:4px solid var(--surface)}
 #armSec .layouts .block td{background-color:var(--paper);color:#10263b;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -516,6 +535,14 @@ used.add(hex)
 let ink=hex.match(/../g).map(v=>Math.round(parseInt(v,16)*.49).toString(16).padStart(2,'0')).join('')
 return '--paper:#'+hex+';--tinta:#'+ink
 }}
+function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku){
+  const solo=parts.length===1,pzas=cells.length?t*cavs:0
+  const celdas=cells.map((a,j)=>{
+    const k=parts.find(([s])=>s.id===a.id)[1],d=t*k-a.q
+    return '<div class="arm-cel" style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+' pzas</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+'</div>'
+  }).join('')
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail"><div class="arm-cels">'+celdas+'</div></div></section>'
+}
 function reviewGroup(i){
   reviewKey=groups[i].key
   show(2)
@@ -687,7 +714,7 @@ function panelOpciones(aj){
 }
 function plan(){
 const ajuste=resolverAjuste()
-const colorFor=paletteGenerator()
+const colorFor=paletteGenerator(),colorSkuGen=paletteGenerator(),coloresSku=new Map(),colorSku=id=>{if(!coloresSku.has(id))coloresSku.set(id,colorSkuGen(id));return coloresSku.get(id)}
 let orderExtra=0
 let html='',direct=0,rounding=0,no=0,produced=0,over=0,reduced=0,pending=0
 for(let [index,g] of groups.entries()){
@@ -732,7 +759,7 @@ less+=Math.max(0,-d);ex+=Math.max(0,d);if(d===1000)one++;if(d===2000)two++
 if(seen.size!==g.items.length)throw Error('Faltan SKU')
 return [count,one,two,difference(ex),difference(-less),missing,p.limited?'Parcial':'Completa']}
 stats(r)
-let audit=[],body='',qty=0,minus=0,plus=0,ct=0,groupRounding=0
+let audit=[],body='',tiras='',qty=0,minus=0,plus=0,ct=0,groupRounding=0
 for(let {t,parts,cav} of r.plans){
 let cells=[],id=t?++no:'Pendiente'
 if(t)ct++
@@ -740,6 +767,7 @@ let file=g.size.replace(' × ','X')+'-'+ct
 for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRounding+=prod-a.q;plus+=Math.max(0,prod-a.q);if(!t)pending+=a.q;else minus+=Math.max(0,a.q-prod)
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
+tiras+=tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku)
 body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
@@ -747,7 +775,7 @@ html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas 
 const raised=audit.filter(row=>Number(row[6].replaceAll(',',''))>Number(row[5].replaceAll(',',''))).sort((a,b)=>a[0]-b[0])
 if(raised.length)html+='<p>SKU con aumento · '+raised.map(row=>markAudit(row)[0]).join(', ')+'</p>'
 if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distribución encontrada dentro del tiempo de cálculo.</p>'
-html+='<p>Metros impresos lineales por cavidad = (segunda medida en mm + 3 mm) × piezas por cavidad ÷ 1,000. Las cavidades corren en paralelo y comparten el mismo metraje.</p><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article>'
+html+='<div class="arm-tiras">'+tiras+'</div><details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+=(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'<div class="sin-diferencias">Diferencias · 0 piezas</div>')+'<details><summary>Verificar todos los SKU</summary>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
 $('view').innerHTML=panelOpciones(ajuste)+'<section class="armados-resumen"><h2>'+(reviewKey?E(groups.find(g=>g.key===reviewKey).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html}
