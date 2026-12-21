@@ -960,6 +960,7 @@ let arr=null
 function limpiarArrastre(){
   if(!arr)return
   if(arr.ghost)arr.ghost.remove()
+  if(arr.t)clearTimeout(arr.t)
   arr.c.classList.remove('arm-arrastrando')
   R.querySelectorAll('.arm-destino').forEach(x=>x.classList.remove('arm-destino'))
   arr=null
@@ -979,8 +980,12 @@ window.addEventListener('pointermove',e=>{
   arr.ghost.style.left=(e.clientX+8)+'px';arr.ghost.style.top=(e.clientY+8)+'px'
   e.preventDefault()
   R.querySelectorAll('.arm-destino').forEach(x=>x.classList.remove('arm-destino'))
-  const el=bajoElPuntero(e),dest=el&&(el.closest('.arm-cel[data-id]')||el.closest('.arm-rail'))
-  if(dest&&dest!==arr.c)dest.classList.add('arm-destino')
+  const el=bajoElPuntero(e),dest=el&&(el.closest('.arm-cel[data-id]')||el.closest('.arm-rail')||el.closest('.arm-hojas button'))
+  if(dest&&!(dest.dataset.id&&Number(dest.dataset.id)===arr.id))dest.classList.add('arm-destino')
+  // Si te detienes sobre una flecha ◄ ► mientras arrastras, cambia de hoja para llegar a armados que no se ven.
+  const flecha=el&&el.closest('.arm-hojas button')
+  if(flecha&&!flecha.disabled){if(!arr.t){const d=flecha.getAttribute('aria-label').includes('siguiente')?1:-1;arr.t=setTimeout(()=>{arr.t=null;if(arr)ARM.hoja(arr.gi,d)},550)}}
+  else if(arr.t){clearTimeout(arr.t);arr.t=null}
 })
 window.addEventListener('pointerup',e=>{
   if(!arr)return
@@ -988,7 +993,7 @@ window.addEventListener('pointerup',e=>{
   const el=bajoElPuntero(e),a=arr
   limpiarArrastre()
   const celda=el&&el.closest('.arm-cel[data-id]'),riel=el&&el.closest('.arm-rail[data-gi]')
-  if(celda&&celda!==a.c)ARM.intercambiar(a.gi,a.id,Number(celda.dataset.gi),Number(celda.dataset.id),null)
+  if(celda&&Number(celda.dataset.id)!==a.id)ARM.intercambiar(a.gi,a.id,Number(celda.dataset.gi),Number(celda.dataset.id),null)
   else if(!celda&&riel)ARM.intercambiar(a.gi,a.id,Number(riel.dataset.gi),null,Number(riel.dataset.slot))
 })
 window.addEventListener('pointercancel',limpiarArrastre)
