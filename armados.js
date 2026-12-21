@@ -53,8 +53,20 @@ const CSS = `
 #armSec .cuts td{padding:6px}
 #armSec dialog{padding:22px;width:min(730px,96%)}
 #armSec #special,#armSec dialog[data-id=special]{width:min(860px,96%)}
-#armSec td small{display:block;max-width:260px;white-space:normal}
-#armSec .arm-suaje{width:150px}
+#armSec td small{display:block;max-width:300px;font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#armSec td small.mal{white-space:normal}
+/* Tablas compactas: renglones bajos para dar menos scroll */
+#armSec table{font-size:13px;line-height:1.25}
+#armSec th{padding:6px 8px}
+#armSec td{padding:3px 8px;vertical-align:middle}
+#armSec td button:not(.tab):not(.arm-op){min-height:28px;padding:2px 10px;font-size:13px;border-radius:6px}
+#armSec td input,#armSec td select{min-height:28px;padding:2px 6px;font-size:13px}
+#armSec td input[type=number]{width:60px}
+#armSec .arm-suaje{width:120px}
+#armSec .layouts td{padding:3px 8px}
+#armSec .layouts .file{font-size:16px}
+#armSec article{margin:6px 0}
+#armSec section{padding:12px}
 #armSec .mal{color:light-dark(#a82a2a,#f09a9a);font-weight:700}
 .arm-sug{position:fixed;z-index:60;width:min(560px,94vw);max-height:320px;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 36px rgba(0,0,0,.28)}
 .arm-sug[hidden]{display:none}
