@@ -37,6 +37,12 @@ const CSS = `
 #armSec .positive,#armSec .negative{font-weight:700;print-color-adjust:exact}
 #armSec .order-excess,#armSec .alertcut{border-left:4px solid var(--err);background:light-dark(#fbe3e3,#3d1f1f);color:light-dark(#a82a2a,#f09a9a);padding:10px 14px;border-radius:4px;margin:10px 0;break-inside:avoid;print-color-adjust:exact}
 #armSec .arm-opbar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#armSec .arm-resumen{width:100%;border-collapse:collapse;font-size:14px}
+#armSec .arm-resumen th,#armSec .arm-resumen td{text-align:left;padding:3px 10px 3px 0;border:0;background:none}
+#armSec .arm-resumen th,#armSec .arm-resumen td{color:inherit!important;text-shadow:none}
+#armSec .arm-resumen th{font-size:12px;font-weight:700}
+#armSec .arm-resumen td b{font-size:17px}
+#armSec .arm-cambios{font-size:12px;margin-top:4px}
 #armSec .arm-opcion-activa{border-radius:4px;padding:10px 14px;margin:10px 0;break-inside:avoid}
 #armSec mark.extra-sku{background:#48ff29;color:#092908;padding:.12em .48em;border-radius:3px;font-weight:700;print-color-adjust:exact}
 #armSec .diff{color:light-dark(#983e09,#f0c060)}
@@ -671,19 +677,12 @@ function resolverAjuste(){
 function panelOpciones(aj){
   const {base,fin,permitido,total}=aj,pct=v=>(total?v/total*100:0).toFixed(1)+'%',difM=fin.metros-base.metros
   let h='<div class="arm-opciones"><div class="arm-opbar">'+[[1,'Opción 1 · Con excedentes'],[2,'Opción 2 · Quitando cavidades'],[3,'Opción 3 · Armados + SKU solos']].map(([m,t])=>'<button class="tab" type="button" aria-selected="'+(modo===m)+'" onclick="ARM.modo('+m+')">'+t+'</button>').join('')+'</div>'
-  if(modo===1){
-    h+=base.extra>permitido
-      ?'<p class="order-excess" role="alert"><strong>Distribución excede del 10%</strong><br>'+F(base.extra)+' etiquetas extra ('+pct(base.extra)+') · Máximo permitido para este pedido: '+F(permitido)+'.<br>Sugerencia: prueba la Opción 2, que quita cavidades para no pasar del 10%. Imprime más metros y cuesta más.</p>'
-      :'<p class="ok">Dentro del 10%: '+F(base.extra)+' etiquetas extra ('+pct(base.extra)+') · Máximo permitido: '+F(permitido)+'.</p>'
-  }else{
-    const cambios=[]
-    if(modo===2)for(const g of aj.activos){const n=aj.ns.get(g.key);if(n<g.n)cambios.push(E(g.size)+' mm · '+E(g.finish)+': los armados con varios SKU pasan de '+g.n+' a '+n+' cavidades (los armados de un solo SKU conservan las '+g.n+')')}
-    if(modo===3)for(const g of aj.activos)for(const x of g.items)if(aj.solos.has(x.id))cambios.push('SKU '+x.id+' · '+E(x.code||'—')+' · '+E(x.name)+' ('+E(g.size)+' mm): corre solo con '+g.n+' cavidades')
-    h+='<div class="'+(aj.logra?'ok':'order-excess')+' arm-opcion-activa" role="status"><strong>'+(modo===2?'Opción 2 · Quitando cavidades':'Opción 3 · Armados + SKU solos')+'</strong><br>'+F(fin.extra)+' etiquetas extra ('+pct(fin.extra)+') · Máximo permitido: '+F(permitido)+'<br>Armados: '+fin.armados+' (con la Opción 1: '+base.armados+') · Metros impresos: '+F(Math.round(fin.metros))+' m ('+(difM>=0?'+':'−')+F(Math.round(Math.abs(difM)))+' m contra la Opción 1)'
-      +(aj.logra?'':'<br><strong>Con esta opción todavía pasa del 10%.</strong>'+(modo===2?' Prueba la Opción 3.':' No hay más SKU que separar; revisa el pedido o acepta el excedente.'))
-      +(cambios.length?'<br>'+(modo===2?'Cavidades que se quitan':'SKU que corren por separado')+':<br>'+cambios.join('<br>'):(aj.logra?'<br>No hizo falta ningún cambio: la Opción 1 ya está dentro del 10%.':''))
-      +(modo===2&&aj.logra&&cambios.length?'<br>¿Tampoco quieres quitar cavidades? Prueba la Opción 3.':'')+'</div>'
-  }
+  const ok=aj.logra
+  const cambios=[]
+  if(modo===2)for(const g of aj.activos){const n=aj.ns.get(g.key);if(n<g.n)cambios.push(E(g.size)+': '+g.n+' → '+n+' cav. (armados con varios SKU)')}
+  if(modo===3&&aj.solos.size)cambios.push('SKU solos: '+aj.activos.flatMap(g=>g.items.filter(x=>aj.solos.has(x.id)).map(x=>'#'+x.id)).join(', '))
+  const dif=(a,b)=>a===b?'':' <small>(Op. 1: '+F(b)+')</small>'
+  h+='<div class="'+(ok?'ok':'order-excess')+' arm-opcion-activa" role="status"><table class="arm-resumen"><thead><tr><th>'+(ok?'✔ Dentro del 10%':'✖ Pasa del 10%')+'</th><th>Etiquetas extra</th><th>Máximo (10%)</th><th>Armados</th><th>Metros</th></tr></thead><tbody><tr><td>Opción '+modo+'</td><td><b>'+F(fin.extra)+'</b> ('+pct(fin.extra)+')'+(modo>1?dif(fin.extra,base.extra):'')+'</td><td>'+F(permitido)+'</td><td>'+fin.armados+(modo>1?dif(fin.armados,base.armados):'')+'</td><td>'+F(Math.round(fin.metros))+' m'+(modo>1?dif(Math.round(fin.metros),Math.round(base.metros)):'')+'</td></tr></tbody></table>'+(cambios.length?'<div class="arm-cambios">'+cambios.join(' · ')+'</div>':'')+'</div>'
   return h+'</div>'
 }
 function plan(){
@@ -751,7 +750,7 @@ if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distr
 html+='<p>Metros impresos lineales por cavidad = (segunda medida en mm + 3 mm) × piezas por cavidad ÷ 1,000. Las cavidades corren en paralelo y comparten el mismo metraje.</p><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+=(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'<div class="sin-diferencias">Diferencias · 0 piezas</div>')+'<details><summary>Verificar todos los SKU</summary>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
-$('view').innerHTML=panelOpciones(ajuste)+'<section class="armados-resumen"><h2>'+(reviewKey?E(groups.find(g=>g.key===reviewKey).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2><p>'+F(pending)+' piezas pendientes de asignar · '+difference(over)+' por agrupación · '+difference(rounding)+' por redondeo · '+difference(-reduced)+' en reducciones</p>'+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+(sharedRows().length?'<p>El cálculo automático prioriza cubrir los pedidos y los armados con millares completos por cavidad. Entre esas opciones prioriza menos piezas extra y menos SKU con aumento. Todas las cavidades de un armado imprimen la misma cantidad. Para completar un SKU, divide su pedido entre las piezas por cavidad. Si el resultado es entero, ese SKU puede ocupar esa cantidad de cavidades. La suma de las cavidades asignadas debe coincidir con las disponibles al eje.</p>':'')+'<p>Un SKU puede correr solo en todas las cavidades de su medida, incluso cuando hay otros SKU compatibles. Se compara una alternativa individual para cantidades únicas del tramo superior del grupo que se reparten en millares completos. Se puede elegir si conserva o mejora la cobertura y los excedentes. En todo armado individual se divide el pedido entre las cavidades y se redondea hacia arriba a piezas enteras. No se aplican ajustes por millares ni reducciones.</p><button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html}
+$('view').innerHTML=panelOpciones(ajuste)+'<section class="armados-resumen"><h2>'+(reviewKey?E(groups.find(g=>g.key===reviewKey).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html}
 window.addEventListener('beforeprint',()=>R.querySelectorAll('[data-id="view"] details').forEach(d=>d.open=true))
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 
