@@ -59,7 +59,16 @@ const CSS = `
 #armSec .arm-tira .met{color:var(--muted)}
 #armSec .arm-tira .tot{margin-left:auto;color:var(--muted)}
 #armSec .arm-rail{background:#1a1d26;padding:10px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-#armSec .arm-cels{display:flex;gap:6px;flex-wrap:wrap}
+#armSec .arm-cels{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+#armSec .arm-eje{display:flex;align-items:center;gap:10px;color:#ff4d4d;margin:0 0 8px 34px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-eje b{font-family:var(--disp);font-size:22px;letter-spacing:.2em;line-height:1}
+#armSec .arm-eje i{font-style:normal;font-size:20px;line-height:1}
+#armSec .arm-eje::before,#armSec .arm-eje::after{content:"";flex:1;border-top:2px solid #ff4d4d}
+#armSec .arm-cuerpo{display:flex;gap:8px;align-items:stretch}
+#armSec .arm-des{width:26px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;color:#ff4d4d;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#armSec .arm-des i{font-style:normal;font-size:20px;line-height:1}
+#armSec .arm-des b{writing-mode:vertical-rl;transform:rotate(180deg);font-family:var(--disp);font-size:16px;letter-spacing:.2em;white-space:nowrap}
+#armSec .arm-cel{min-height:96px}
 #armSec .arm-cel{flex:1 1 92px;min-width:84px;max-width:190px;background:var(--paper);color:var(--tinta);border-radius:12px;padding:6px 8px 7px;display:grid;gap:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.35);position:relative;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-cel .cav{font-size:10px;opacity:.7;letter-spacing:.08em}
 #armSec .arm-cel .sku{position:absolute;top:5px;right:8px;font-size:11px;font-weight:700;background:rgba(255,255,255,.55);border-radius:6px;padding:0 5px}
@@ -565,7 +574,7 @@ function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed){
     const mover=ed?'<select class="mv" aria-label="Mover SKU a otro armado" onchange="ARM.mover('+ed.gi+','+a.id+',this.value)"><option value="">Mover a…</option>'+ed.lugares.filter(([l])=>l!==ed.slot).map(([l,p])=>'<option value="'+l+'">Armado '+p+'</option>').join('')+'<option value="n">Armado nuevo</option></select>':''
     return '<div class="arm-cel" '+(ed?'draggable="true" ondragstart="ARM.arrastrar(event,'+ed.gi+','+a.id+')" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+' pzas</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
   }).join('')
-  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail"'+(ed?' ondragover="event.preventDefault()" ondrop="ARM.soltar(event,'+ed.gi+','+ed.slot+')"':'')+'><div class="arm-cels">'+celdas+'</div></div></section>'
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail"'+(ed?' ondragover="event.preventDefault()" ondrop="ARM.soltar(event,'+ed.gi+','+ed.slot+')"':'')+'><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
 }
 function reviewGroup(i){
   reviewKey=groups[i].key
