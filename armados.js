@@ -563,18 +563,18 @@ return '--paper:#'+hex+';--tinta:#'+ink
 function barraEdicion(g,gi,r){
   const aviso=avisoManual.get(g.key)||''
   avisoManual.delete(g.key)
-  if(!manual.has(g.key))return '<div class="arm-edicion"><button type="button" onclick="ARM.editar('+gi+')">Editar armados</button><span>Mueve SKU de un armado a otro a tu gusto.</span></div>'
+  if(!manual.has(g.key))return '<div class="arm-edicion"><button type="button" onclick="ARM.editar('+gi+')">Editar armados</button><span>Intercambia SKU entre armados a tu gusto.</span>'+(aviso?'<div class="order-excess">'+E(aviso)+'</div>':'')+'</div>'
   const rojos=r.plans.flatMap(p=>p.parts.filter(([x,k])=>p.t*k-x.q>x.q).map(([x])=>'SKU #'+x.id+' queda con más del 100% extra'))
-  return '<div class="arm-edicion"><button type="button" onclick="ARM.auto('+gi+')">Volver al cálculo automático</button><span>Arrastra un SKU a otro armado, o elígelo en su lista. Las cavidades y piezas se recalculan solas.</span>'+((aviso?'<div class="order-excess">'+E(aviso)+'</div>':'')+(rojos.length?'<div class="order-excess">'+rojos.map(E).join(' · ')+'</div>':''))+'</div>'
+  return '<div class="arm-edicion"><button type="button" onclick="ARM.auto('+gi+')">Volver al cálculo automático</button><span>Arrastra un SKU sobre otro para intercambiarlos (uno por otro). Las cavidades y piezas se recalculan solas.</span>'+((aviso?'<div class="order-excess">'+E(aviso)+'</div>':'')+(rojos.length?'<div class="order-excess">'+rojos.map(E).join(' · ')+'</div>':''))+'</div>'
 }
-function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed){
+function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed,gi,slotId){
   const solo=parts.length===1,pzas=cells.length?t*cavs:0
   const celdas=cells.map((a,j)=>{
     const k=parts.find(([s])=>s.id===a.id)[1],d=t*k-a.q
-    const mover=ed?'<select class="mv" aria-label="Mover SKU a otro armado" onchange="ARM.mover('+ed.gi+','+a.id+',this.value)"><option value="">Mover a…</option>'+ed.lugares.filter(([l])=>l!==ed.slot).map(([l,p])=>'<option value="'+l+'">Armado '+p+'</option>').join('')+'<option value="n">Armado nuevo</option></select>':''
-    return '<div class="arm-cel" '+(ed?'draggable="true" ondragstart="ARM.arrastrar(event,'+ed.gi+','+a.id+')" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+' pzas</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
+    const mover=ed?'<select class="mv" aria-label="Cambiar con otro SKU" onchange="ARM.cambiar('+ed.gi+','+a.id+',this.value)"><option value="">Cambiar con…</option>'+ed.skus.filter(s=>s[3]!==ed.slot).map(s=>'<option value="'+s[0]+'">Armado '+s[2]+' · '+E(s[1])+'</option>').join('')+'</select>':''
+    return '<div class="arm-cel" '+(ed?'draggable="true" ondragstart="ARM.arrastrar(event,'+ed.gi+','+a.id+')" ondragover="event.preventDefault()" ondrop="ARM.soltarSobre(event,'+ed.gi+','+a.id+')" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+' pzas</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
   }).join('')
-  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail"'+(ed?' ondragover="event.preventDefault()" ondrop="ARM.soltar(event,'+ed.gi+','+ed.slot+')"':'')+'><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail" ondragover="event.preventDefault()" ondrop="ARM.soltar(event,'+gi+','+(slotId||0)+')"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
 }
 function reviewGroup(i){
   reviewKey=groups[i].key
@@ -829,7 +829,7 @@ let file=g.size.replace(' × ','X')+'-'+ct
 for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRounding+=prod-a.q;plus+=Math.max(0,prod-a.q);if(!t)pending+=a.q;else minus+=Math.max(0,a.q-prod)
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
-tiras+=tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,manual.has(g.key)?{gi:index,slot,lugares:r.plans.map((p,i)=>[p.slot,i+1])}:null)
+tiras+=tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,manual.has(g.key)?{gi:index,slot,skus:r.plans.flatMap((p,i)=>p.parts.map(([x])=>[x.id,x.name,i+1,p.slot]))}:null,index,slot)
 body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
@@ -837,7 +837,7 @@ html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas 
 const raised=audit.filter(row=>Number(row[6].replaceAll(',',''))>Number(row[5].replaceAll(',',''))).sort((a,b)=>a[0]-b[0])
 if(raised.length)html+='<p>SKU con aumento · '+raised.map(row=>markAudit(row)[0]).join(', ')+'</p>'
 if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distribución encontrada dentro del tiempo de cálculo.</p>'
-html+=''+barraEdicion(g,index,r)+'<div class="arm-tiras">'+tiras+(manual.has(g.key)?'<div class="arm-nuevo" ondragover="event.preventDefault()" ondrop="ARM.soltar(event,'+index+',\'n\')">＋ Suelta aquí un SKU para crear un armado nuevo</div>':'')+'</div><details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
+html+=''+barraEdicion(g,index,r)+'<div class="arm-tiras">'+tiras+'</div><details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+=(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'<div class="sin-diferencias">Diferencias · 0 piezas</div>')+'<details><summary>Verificar todos los SKU</summary>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
 $('view').innerHTML=panelOpciones(ajuste)+'<section class="armados-resumen"><h2>'+(reviewKey?E(groups.find(g=>g.key===reviewKey).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html}
@@ -923,15 +923,25 @@ window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.str
     manual.set(g.key,{...asign});show(2)},
   auto:gi=>{manual.delete(groups[gi].key);show(2)},
   arrastrar:(e,gi,id)=>{e.dataTransfer.setData('text/plain',gi+':'+id)},
-  soltar:(e,gi,lugar)=>{e.preventDefault();const [a,id]=(e.dataTransfer.getData('text/plain')||'').split(':');if(Number(a)===gi&&id)ARM.mover(gi,Number(id),String(lugar))},
-  mover:(gi,id,lugar)=>{if(!lugar)return
-    const g=groups[gi],act=manual.get(g.key);if(!act)return
-    const nuevo={...act},max=Math.max(...Object.values(act))
-    nuevo[id]=lugar==='n'?max+1:Number(lugar)
-    if(nuevo[id]===act[id]){show(2);return}
-    if(!distribucionManual(g,nuevo))avisoManual.set(g.key,'No se pudo mover: hay más SKU que cavidades ('+g.n+') en ese armado.')
-    else{manual.set(g.key,nuevo);dirty=true}
-    show(2)},show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
+  soltarSobre:(e,gi,idB)=>{e.preventDefault();e.stopPropagation();const [a,id]=(e.dataTransfer.getData('text/plain')||'').split(':');if(id)ARM.intercambiar(Number(a),Number(id),gi,idB,null)},
+  soltar:(e,gi,lugar)=>{e.preventDefault();const [a,id]=(e.dataTransfer.getData('text/plain')||'').split(':');if(id)ARM.intercambiar(Number(a),Number(id),gi,null,Number(lugar))},
+  cambiar:(gi,idA,valB)=>{if(valB)ARM.intercambiar(gi,idA,gi,Number(valB),null)},
+  // Siempre uno por otro: dos SKU se cambian de armado entre sí. Solo dentro de la misma medida, acabado, suaje y material.
+  intercambiar:(gi0,idA,gi,idB,lugar)=>{
+    const g=groups[gi],g0=groups[gi0]
+    if(!g0||!g)return
+    if(g0.key!==g.key){avisoManual.set(g.key,'No se puede: ese SKU es de otra medida, acabado, suaje o material ('+g0.size+' mm · '+g0.finish+'). Solo se intercambian SKU que coinciden en todo.');show(2);return}
+    const act=manual.get(g.key);if(!act)return
+    const probar=b=>{const n={...act};n[idA]=act[b];n[b]=act[idA];const d=distribucionManual(g,n);if(!d)return null
+      return {n,extra:d.plans.reduce((s,p)=>s+p.parts.reduce((u,[x,k])=>u+Math.max(0,p.t*k-x.q),0),0)}}
+    let mejor=null
+    if(idB!=null){if(act[idA]!==act[idB])mejor=probar(idB)}
+    else if(lugar&&act[idA]!==lugar){
+      for(const x of g.items.filter(x=>act[x.id]===lugar)){const r=probar(x.id);if(r&&(!mejor||r.extra<mejor.extra))mejor=r}
+    }
+    if(mejor){manual.set(g.key,mejor.n);dirty=true}
+    show(2)},
+  show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
   print:()=>window.print(),cerrar:id=>$(id).close(),todo:()=>{reviewKey=null;show(2)},
   quitarTodos:()=>R.querySelectorAll('[data-id="cutRows"] select').forEach(s=>s.value='0')}
 
