@@ -355,8 +355,7 @@ function wordRows(table,revision){
     if(juego){
       // Millares de juegos: cada cavidad corre un juego completo (frente y dorso alternados). Solo se calcula el secuencial.
       if(/SECUENCIAL/.test(D))run='JUEGO SECUENCIAL'
-      else if(/\b(JUNTOS?|JUNTAS?|PARALELO)\b/.test(D)){rev('error','Juego con frente y dorso «juntos» (cada uno en su cavidad): todavía no se calcula, no se arma.');continue}
-      else{rev('error','No dice si el juego corre secuencial o junto: no se arma.');continue}
+      else{run='JUEGO JUNTO';rev('aviso','No dice «secuencial»: lo tomé como frente y dorso juntos (cada uno en su cavidad). Elige un suaje cuyas observaciones digan frente y dorso para confirmarlo.')}
       const titulos=[...d.matchAll(/["“«]([^"“”«»]+)["”»]/g)].map(m=>m[1].trim()).filter(s=>s&&!/^CODE\b/i.test(s))
       const qi=d.search(/["“«]/)
       spec=qi>=0?d.slice(0,qi):d
@@ -609,7 +608,7 @@ let m=new Map()
 const o=leerPedido()
 for(let x of o.rows){let key=claveGrupo(x);if(!m.has(key))m.set(key,{key,...x,items:[]});m.get(key).items.push(x)}
 groups=[...m.values()].sort((a,b)=>a.size.localeCompare(b.size,'es',{numeric:true})||a.finish.localeCompare(b.finish))
-for(let g of groups){if(g.items.length===1)g.items[0].cut=0;let n=Number(o.caps[g.key]);g.n=Number.isInteger(n)&&n>0&&n<=32?n:0}}
+for(let g of groups){if(g.items.length===1)g.items[0].cut=0;let n=Number(o.caps[g.key]);g.n=Number.isInteger(n)&&n>0&&n<=32?n:0;g.nReal=g.n;if(g.run==='JUEGO JUNTO')g.n=Math.floor(g.n/2)}}
 function setCap(i,v){let n=Number(v);if(v&&(!Number.isInteger(n)||n<1||n>32)){alert('Usa entre 1 y 32 cavidades enteras.');show(2);return}
 guardarCavidades(groups[i].key,n);dirty=true;show(2)}
 function summary(){const o=leerPedido(),r=o.rows;$('head').innerHTML=(r.length||(o.revision||[]).length)?'<small>PEDIDO · '+E(o.folio)+' · '+F(sum(r.filter(x=>!x.run)))+' etiquetas'+(r.some(x=>x.run)?' + '+F(sum(r.filter(x=>x.run)))+' juegos (frente y dorso)':'')+' · '+r.length+' SKU · <a href="#" onclick="ARM.show(1);return false">ver / editar SKU</a></small><h1>'+E(o.client||'Pedido en blanco')+'</h1>':''}
@@ -683,9 +682,9 @@ function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed,gi,slotId){
   const celdas=cells.map((a,j)=>{
     const k=parts.find(([s])=>s.id===a.id)[1],d=t*k-a.q
     const mover=ed&&ed.edit?'<select class="mv" aria-label="Cambiar con otro SKU" onchange="ARM.cambiar('+ed.gi+','+a.id+',this.value)"><option value="">Cambiar con…</option>'+ed.skus.filter(s=>s[3]!==ed.slot).map(s=>'<option value="'+s[0]+'">Armado '+s[2]+' · '+E(s[1])+'</option>').join('')+'</select>':''
-    return '<div class="arm-cel" '+(ed?'data-gi="'+ed.gi+'" data-id="'+a.id+'" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+(g.run?' juegos':' pzas')+'</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
+    return '<div class="arm-cel" '+(ed?'data-gi="'+ed.gi+'" data-id="'+a.id+'" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">'+(g.run==='JUEGO JUNTO'?'PAR '+(j+1)+' · FTE + DSO':'C'+(j+1))+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+(g.run?' juegos':' pzas')+'</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
   }).join('')
-  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t,g.run)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+(g.run?' juegos':' pzas')+' c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t,g.run==='JUEGO SECUENCIAL')+' por cavidad</span><span class="tot">'+(g.run==='JUEGO JUNTO'?cavs+(cavs===1?' par F+D · ':' pares F+D · '):cavs+' cav. · ')+F(t)+(g.run?' juegos':' pzas')+' c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
 }
 function reviewGroup(i){
   reviewKey=groups[i].key
@@ -777,10 +776,10 @@ function evaluarGrupo(g,n,solos){
   let res
   if(g.items.length===1){
     const x=g.items[0],t=Math.ceil(x.q/n),d=t*n-x.q
-    res={plans:[{t,parts:[[x,n]]}],extra:d<=x.q?d:0,metros:(alto+3)*t*(g.run?2:1)/1000,armados:1,pendiente:d>x.q}
+    res={plans:[{t,parts:[[x,n]]}],extra:d<=x.q?d:0,metros:(alto+3)*t*(g.run==='JUEGO SECUENCIAL'?2:1)/1000,armados:1,pendiente:d>x.q}
   }else{
     const r=distribucionGrupo(g,n,solos);let extra=0,metros=0,armados=0
-    for(const {t,parts} of r.plans){if(!t)continue;armados++;metros+=(alto+3)*t*(g.run?2:1)/1000;for(const [x,c] of parts)extra+=Math.max(0,t*c-x.q)}
+    for(const {t,parts} of r.plans){if(!t)continue;armados++;metros+=(alto+3)*t*(g.run==='JUEGO SECUENCIAL'?2:1)/1000;for(const [x,c] of parts)extra+=Math.max(0,t*c-x.q)}
     res={plans:r.plans,extra,metros,armados,pendiente:r.plans.some(p=>!p.t)}
   }
   cacheEval.set(k,res);return res
@@ -853,12 +852,13 @@ function tablaMedidas(aj,clave){
   const fila=(g,i)=>{
     const f=filaDe.get(g.key);let res
     if([g.size,g.die,g.finish,g.stock].includes(pendingField))res='<span class="arm-res no">Faltan datos del SKU</span>'
-    else if(!g.n)res='<span class="arm-res pend">Escribe el suaje</span>'
+    else if(!g.nReal)res='<span class="arm-res pend">Escribe el suaje</span>'
+    else if(!g.n)res='<span class="arm-res no">Frente y dorso juntos necesita 2 cavidades o más</span>'
     else if(f){
       const nota=aj.modo===2&&f.n<f.g.n?' · '+f.g.n+'→'+f.n+' cav.':aj.modo===3&&f.g.items.some(x=>aj.solos.has(x.id))?' · SKU solos: '+f.g.items.filter(x=>aj.solos.has(x.id)).map(x=>'#'+x.id).join(', '):''
       res='<span class="arm-res '+(f.ok?'ok':'no')+'">'+(f.ok?'✔ ':'✖ ')+pct(f.fin.extra,f.tot)+' extra</span> <small>'+f.fin.armados+(f.fin.armados===1?' armado · ':' armados · ')+F(Math.round(f.fin.metros))+' m'+nota+'</small>'
     }else res=''
-    return '<tr class="'+(g.key===clave?'sel':'')+'"><td><button type="button" class="arm-fila-btn" onclick="ARM.reviewGroup('+i+')"><b>'+E(g.size)+' mm</b> · '+E(g.finish)+'<small>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+(g.run?' · '+E(g.run)+' (cada juego = frente + dorso)':'')+'</small></button></td><td>'+g.items.length+'</td><td>'+F(sum(g.items)/1000)+'</td><td>'+celdaSuaje(g,i)+'</td><td><input aria-label="Cavidades al eje, medida '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)"></td><td>'+res+'</td></tr>'
+    return '<tr class="'+(g.key===clave?'sel':'')+'"><td><button type="button" class="arm-fila-btn" onclick="ARM.reviewGroup('+i+')"><b>'+E(g.size)+' mm</b> · '+E(g.finish)+'<small>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+(g.run?' · '+E(g.run)+' (cada juego = frente + dorso)':'')+'</small></button></td><td>'+g.items.length+'</td><td>'+F(sum(g.items)/1000)+'</td><td>'+celdaSuaje(g,i)+'</td><td><input aria-label="Cavidades al eje, medida '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.nReal||'')+'" onchange="ARM.setCap('+i+',this.value)"></td><td>'+res+'</td></tr>'
   }
   return '<section class="arm-medidas"><table><thead><tr><th>Medida · acabado</th><th>SKU</th><th>Millares</th><th>No. de suaje</th><th>Cav. al eje</th><th>Resultado (máx. 10% extra)</th></tr></thead><tbody>'+groups.map(fila).join('')+'</tbody></table></section>'
 }
@@ -895,7 +895,7 @@ if(g.items.length===1){
 let x=g.items[0],each=Math.ceil(x.q/n),total=each*n,delta=total-x.q
 if(delta>x.q){pending+=x.q;html+='<p class="warn">SKU '+x.id+' pendiente. Con estas cavidades, el mínimo supera el 100 % extra permitido.</p></section>';continue}
 direct++;rounding+=delta;produced+=total
-html+='<h2 class="detalle-individual">Armado individual · SKU '+skuLabel(x.id,delta)+' · '+E(x.code||'—')+'</h2><p>'+E(productDescription(x))+'</p><p class="ok">Repetir el mismo arte en '+n+' '+(n===1?'cavidad':'cavidades')+' · <b>'+F(each)+' piezas por cavidad</b></p>'+table(['Descripción','Metros impresos lineales por cavidad','Pedido','Al eje','Pzas. / cavidad','Impresión total','Redondeo','A entregar'],[[E(x.name),printedMeters(g.size,each,g.run),F(x.q),n,F(each),F(total),difference(delta),F(x.q)]])+'<p>'+F(x.q)+' ÷ '+n+' = '+F(x.q/n)+(delta?' (redondeo hacia arriba)':'')+'. '+(delta?'Separar '+F(delta)+(delta===1?' etiqueta adicional':' etiquetas adicionales')+' para entregar el pedido exacto.':'La cantidad del armado coincide con el pedido.')+'</p></section>'
+html+='<h2 class="detalle-individual">Armado individual · SKU '+skuLabel(x.id,delta)+' · '+E(x.code||'—')+'</h2><p>'+E(productDescription(x))+'</p><p class="ok">Repetir el mismo arte en '+n+' '+(n===1?'cavidad':'cavidades')+' · <b>'+F(each)+' piezas por cavidad</b></p>'+table(['Descripción','Metros impresos lineales por cavidad','Pedido','Al eje','Pzas. / cavidad','Impresión total','Redondeo','A entregar'],[[E(x.name),printedMeters(g.size,each,g.run==='JUEGO SECUENCIAL'),F(x.q),n,F(each),F(total),difference(delta),F(x.q)]])+'<p>'+F(x.q)+' ÷ '+n+' = '+F(x.q/n)+(delta?' (redondeo hacia arriba)':'')+'. '+(delta?'Separar '+F(delta)+(delta===1?' etiqueta adicional':' etiquetas adicionales')+' para entregar el pedido exacto.':'La cantidad del armado coincide con el pedido.')+'</p></section>'
 continue
 }
 const r=distribution;ultimoPlan.set(g.key,r.plans)
@@ -924,7 +924,7 @@ for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRound
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
 tirasArr.push({plan:{t,parts},h:tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot:ct,edit:false,skus:[]},index,ct)})
-body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t,g.run)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
+body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t,g.run==='JUEGO SECUENCIAL')+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
 html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas · '+difference(plus)+' adicionales · '+difference(-minus)+' en reducciones</p>'
@@ -963,10 +963,17 @@ function celdaSuaje(g,i){
   if(s){
     h+='<small>'+E(s.label)+' · '+E(s.medida)+' mm · '+E(s.forma)+(s.cav?'':' · sin cavidades capturadas')+'</small>'
     if(!medidaCoincide(g.size,s))h+='<small class="mal">⚠ La medida del suaje no coincide con la del grupo ('+E(g.size)+' mm).</small>'
-    if(s.cav&&g.n&&g.n!==s.cav)h+='<small class="mal">Cavidades corregidas a mano (el suaje tiene '+s.cav+').</small>'
+    if(s.cav&&g.nReal&&g.nReal!==s.cav)h+='<small class="mal">Cavidades corregidas a mano (el suaje tiene '+s.cav+').</small>'
+  }
+  if(g.run==='JUEGO JUNTO'){
+    if(!s)h+='<small class="mal">Frente y dorso juntos: elige un suaje cuyas observaciones digan frente y dorso.</small>'
+    else if(!frenteDorso(s.obs))h+='<small class="mal">⚠ Las observaciones de este suaje no dicen frente y dorso'+(s.obs?' («'+E(s.obs)+'»)':'')+'. Confirma que sea el suaje correcto.</small>'
+    else h+='<small class="si">✓ Suaje de frente y dorso: «'+E(s.obs)+'»</small>'
+    if(g.nReal%2)h+='<small class="mal">Las cavidades deben ser pares (frente y dorso van de dos en dos).</small>'
   }
   return h
 }
+const frenteDorso=t=>/\b(FTE|FRENTE)\b/i.test(t||'')&&/\b(DSO|DORSO|REV|REVERSO)\b/i.test(t||'')
 const SUG=$('sug')
 function cerrarSug(){SUG.hidden=true;SUG.innerHTML=''}
 function abrirSug(inp){
@@ -984,7 +991,7 @@ function abrirSug(inp){
       lista.sort((a,b)=>(b.numero.toUpperCase()===q)-(a.numero.toUpperCase()===q)||(conMedida?(medidaCoincide(g.size,b)-medidaCoincide(g.size,a)):0)||a.numero.localeCompare(b.numero,'es',{numeric:true}))
       titulo=lista.length?'Suajes que empiezan con «'+E(q)+'» ('+lista.length+')':'No hay un suaje con ese número en Digital México, Digital MTY ni Láser Digital.'
     }
-    SUG.innerHTML='<div class="t">'+titulo+'</div>'+lista.slice(0,40).map(s=>'<button type="button" class="arm-op" data-l="'+E(s.lista)+'" data-n="'+E(s.numero)+'" data-g="'+i+'">No. <b>'+E(s.numero)+'</b> · '+E(s.label)+' · '+E(s.medida)+' mm · '+E(s.forma)+' · <span class="si">'+(s.cav?s.cav+' al eje':'<span class="no">sin cavidades</span>')+'</span>'+(s.prod?' · # '+E(s.prod):'')+(conMedida&&medidaCoincide(g.size,s)?' · ✓ misma medida':'')+(s.status?' · '+E(s.status):'')+'</button>').join('')+(lista.length>40?'<div class="t">Hay más. Escribe más dígitos para acotar.</div>':'')
+    SUG.innerHTML='<div class="t">'+titulo+'</div>'+lista.slice(0,40).map(s=>'<button type="button" class="arm-op" data-l="'+E(s.lista)+'" data-n="'+E(s.numero)+'" data-g="'+i+'">No. <b>'+E(s.numero)+'</b> · '+E(s.label)+' · '+E(s.medida)+' mm · '+E(s.forma)+' · <span class="si">'+(s.cav?s.cav+' al eje':'<span class="no">sin cavidades</span>')+'</span>'+(s.prod?' · # '+E(s.prod):'')+(s.obs?' · «'+E(s.obs)+'»':'')+(conMedida&&medidaCoincide(g.size,s)?' · ✓ misma medida':'')+(s.status?' · '+E(s.status):'')+'</button>').join('')+(lista.length>40?'<div class="t">Hay más. Escribe más dígitos para acotar.</div>':'')
   }
   SUG.hidden=false
   const r=inp.getBoundingClientRect(),h=SUG.offsetHeight,w=SUG.offsetWidth
