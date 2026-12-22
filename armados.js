@@ -194,7 +194,22 @@ body.arm-imprimiendo header.top .dots{display:none}
 @page{size:letter landscape;margin:7mm}
 #armSec [data-id=head] h1{font-size:16px;margin:0}
 #armSec [data-id=head] small{font-size:10px}
-#armSec .medida-configurada{padding:0;border:0;margin:0 0 8px;line-height:1.12;break-inside:avoid-page}
+#armSec .medida-configurada{padding:0;border:0;margin:0 0 4px;line-height:1.12;break-inside:auto}
+#armSec .arm-tira{break-inside:avoid;margin:0 0 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#armSec .arm-tira *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#armSec .arm-tira header{padding:2px 8px}
+#armSec .arm-rail{padding:3px 6px}
+#armSec .arm-cel{min-height:0;padding:3px 6px}
+#armSec .arm-tiras{gap:0}
+#armSec .arm-cel{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+#armSec .arm-cel .cav{display:none}
+#armSec .arm-cel b{flex:0 0 100%;font-size:8.5px;line-height:1.1;-webkit-line-clamp:1}
+#armSec .arm-cel .pz,#armSec .arm-cel .ext,#armSec .arm-cel .sku{font-size:8px}
+#armSec .arm-eje{margin:0;line-height:1;font-size:9px}
+#armSec .arm-tira header{font-size:9px}
+#armSec .arm-des{padding:0 2px}
+#armSec .arm-des b{font-size:6px;letter-spacing:0;line-height:1}
+#armSec .arm-des i{font-size:8px;line-height:1}
 #armSec .medida-configurada .layouts tbody.block+tbody.block tr:first-child td{border-top:1.2pt solid #455968}
 #armSec .medida-configurada h2+article{break-before:avoid-page}
 #armSec .medida-configurada h2{font-size:14px;margin:4px 0;break-after:avoid}
