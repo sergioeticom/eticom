@@ -96,7 +96,9 @@ const CSS = `
 #armSec .arm-tira .met{color:var(--muted)}
 #armSec .arm-tira .tot{margin-left:auto;color:var(--muted)}
 #armSec .arm-rail{background:#1a1d26;padding:6px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-#armSec .arm-cels{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+#armSec .arm-cels{display:flex;gap:6px;flex-wrap:nowrap;flex:1;min-width:0;overflow-x:auto;padding-bottom:6px}
+#armSec .arm-cels .arm-cel{flex:0 0 calc((100% - 66px)/12);min-width:84px;max-width:none}
+#armSec .arm-cels .arm-cel b{-webkit-line-clamp:2;word-break:break-word}
 #armSec .arm-eje{display:flex;align-items:center;gap:10px;color:#ff4d4d;margin:0 0 4px 34px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-eje b{font-family:var(--disp);font-size:17px;letter-spacing:.2em;line-height:1}
 #armSec .arm-eje i{font-style:normal;font-size:20px;line-height:1}
@@ -208,6 +210,7 @@ body.arm-imprimiendo header.top .dots{display:none}
 #armSec .arm-cel{min-height:0;padding:3px 6px}
 #armSec .arm-tiras{gap:0}
 #armSec .arm-cel{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+#armSec .arm-cels{flex-wrap:wrap;overflow:visible;padding-bottom:0}
 #armSec .arm-cel .cav{display:none}
 #armSec .arm-cel b{flex:0 0 100%;font-size:8.5px;line-height:1.1;-webkit-line-clamp:1}
 #armSec .arm-cel .pz,#armSec .arm-cel .ext,#armSec .arm-cel .sku{font-size:8px}
