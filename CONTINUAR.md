@@ -146,3 +146,63 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Respaldo de todas las tablas et_ de antes del borrado: esquema respaldo_20261216 en la base (la pagina no lo ve). Borrarlo cuando ya no haga falta.
 - Falta: cargar de nuevo las listas de herramientas; quitar el modo de pruebas (localStorage correoPruebas) en los navegadores; subir la rama a GitHub (pendiente de autorizacion).
 - Los pendientes anteriores sobre datos (consecutivos a confirmar, impresores FA6/FA10) aplican al volver a cargar las listas.
+
+## 2026-12-21 - Datos de prueba restaurados (a peticion de Sergio)
+- Se copiaron de vuelta, desde el respaldo `respaldo_20261216`, las 22 tablas que se habian vaciado (solicitudes, cotizaciones, guias, movimientos, historial, auditoria, suajes, placas, cilindros, sellos, serigrafia, folding, trazos, reposiciones, modelos y planos de placa). Los catalogos y usuarios no se tocaron.
+- Conteos verificados: iguales al respaldo en todas las tablas. Triggers de nuevo habilitados.
+- Folios ajustados para que no choquen: la siguiente solicitud sera SOL-0035 y la siguiente reposicion la 7.
+- Es informacion de PRUEBA, no de produccion. El respaldo sigue intacto en `respaldo_20261216`.
+- Servidor local de consulta: http://localhost:8766/index.html (se levanta con ver.ps1 de la carpeta temporal de la sesion; si se reinicia la computadora hay que volver a iniciarlo).
+
+
+## 2026-12-21 - Nueva sección "Armados" (herramienta de ChatGPT integrada)
+- Botón nuevo **Armados** junto a "Distorsión suajes flexografía" (`index.html`: SECS, TOP, sección `#armSec`, función `montarArmados`). Usa la sesión y los usuarios que ya existen; cualquier usuario con sesión la ve.
+- La herramienta vive en `armados.js` (se carga solo al abrir la sección). Es la lógica de `Eticom_Armados_Sistemas.html` sin cambiar sus reglas de cálculo; solo se cambió el diseño (sistema ETICOM) y se aisló para que no choque con el resto de la página.
+- Cambio de funcionamiento: en cada grupo de medida hay una columna **No. de suaje**. Al escribir, ofrece los suajes de **Digital México, Digital MTY y Suajes Láser Digital** (se leen de las listas ya cargadas, `window.eticomSuajesArmados`, sin función nueva en la base) con su medida, forma y cavidades al eje. Al elegir uno se llenan las cavidades al eje (se pueden corregir a mano). Si la medida del suaje no coincide con la del grupo, avisa en rojo pero no bloquea.
+- El pedido sigue en memoria y se guarda/abre como archivo JSON. El JSON ahora trae, por grupo, `suajeLista` y `suajeNumero` (cada dato en su campo); los JSON anteriores siguen abriendo.
+- **No hay cambios en la base de datos** (no hay script nuevo en `sql/`). Tampoco se guarda nada de Armados en la base todavía.
+- Probado: pantalla con suajes de ejemplo y con las listas reales (2,794 suajes de las tres listas), elegir suaje, aviso de medida distinta, suaje sin cavidades, cálculo de armados, guardar y volver a abrir el JSON. No probado: imprimir / PDF, importar un Word real de pedido, pantalla de celular.
+- Pendiente (cuando Sergio lo pida): guardar pedidos y armados en la base (tablas `et_` con historial), conectar más datos, definir si un suaje "no disponible" debe advertirse.
+
+
+## 2026-12-21 - Armados: tres opciones cuando el excedente pasa del 10%
+- El 10% se mide sobre **todo el pedido** (como ya estaba). En la hoja 03 aparecen tres pestañas:
+  1. **Opción 1 · Con excedentes**: el cálculo original. Si pasa del 10% sugiere la Opción 2.
+  2. **Opción 2 · Quitando cavidades**: quita cavidades de las medidas donde más excedente se quita por cada metro impreso extra, hasta quedar dentro del 10%. Muestra cuántos metros y armados cuesta de más. Si logra el 10% sugiere la Opción 3.
+  3. **Opción 3 · Armados + SKU solos**: mantiene todas las cavidades y saca de los armados los SKU que más excedente causan; cada uno corre solo, uno tras otro. (El criterio de qué SKU separar lo decidí yo; Sergio pidió revisarlo.)
+- Si ninguna opción logra el 10% lo dice. Las opciones se reinician cuando cambia el pedido. La hoja impresa muestra qué opción se usó.
+- Es solo cálculo en pantalla; no hay cambios en la base. Probado con un pedido de prueba que daba 24.4% (Opción 1), 9.8% (Opción 2, +25 m) y 9.8% (Opción 3). Pendiente revisar con pedidos reales y decidir si la Opción 3 también debe poder separar medidas completas.
+- Tablas de Grupos/SKU/Armados más compactas, y se quitó el botón "Casos especiales" de las hojas 01 y 03.
+
+- Opción 2 corregida (Sergio): solo quita cavidades en medidas con varios SKU; las medidas de un solo SKU conservan todas las cavidades del suaje aunque corran más metros. Si así no llega al 10%, lo avisa y sugiere la Opción 3.
+
+- Opción 2 (ajuste 2, con el pedido de prueba 150863): la reducción de cavidades se aplica por armado, no por medida completa. Solo bajan los armados con varios SKU (5 a 4 cavidades); un armado de un solo SKU (SOPES) conserva las 5 cavidades del suaje.
+
+- Opción 3 corregida: va sacando SKU del armado compartido (el que deja menos excedente en cada paso) hasta quedar dentro del 10%, sin quitar cavidades. Pedido 150863: 5 armados individuales con 5 cavidades, 0 extra.
+
+- Hoja 03 más resumida: el cuadro verde/rojo ahora es una tabla corta (etiquetas extra, máximo 10%, armados, metros; entre paréntesis lo de la Opción 1) y se quitaron los textos largos de explicación.
+
+- Armados con diseño de tiras de etiquetas (una tira por armado, color por SKU, tabla plegada en 'Ver detalle'). Nuevo botón 'Editar armados' por medida: se mueve un SKU a otro armado (arrastrando o con la lista 'Mover a…'); las cavidades y piezas se recalculan solas y los totales y el 10% se actualizan en vivo. 'Volver al cálculo automático' deshace. Se guarda en el JSON del pedido (armadosManuales: una fila por SKU con su armado). Cambiar de opción 1/2/3 borra los armados a mano. Pendiente: probar con Word real, impresión y arrastrar con el mouse (probado con las funciones, no con el arrastre físico).
+
+- Editar armados ahora es solo por intercambio: se arrastra un SKU sobre otro (o sobre el riel de otro armado, que escoge el mejor SKU para cambiar) y se cambian de armado entre si. Solo dentro de la misma medida, acabado, suaje y material; si no coincide, avisa y no deja. Nunca se duplica ni se pierde un SKU. Alternativa sin mouse: lista 'Cambiar con...' en cada etiqueta.
+
+- Regla del 10% corregida (Sergio): se aplica por FAMILIA (misma medida, acabado, suaje y material); ya no hay un 10% global del pedido. El cuadro de opciones tiene una fila por familia y las Opciones 2 y 3 se calculan por separado en cada una.
+- Arrastrar etiquetas: se cambio el arrastre nativo del navegador (fallaba) por arrastre con el puntero (mouse o dedo); probado con arrastre real. Ya no hace falta pulsar 'Editar armados' antes. Si el cambio no cabe en las cavidades, avisa en rojo.
+
+- Hoja 03 sin scroll: una pestaña por medida (familia), los armados se reparten en hojas con flechas ◄ ► (la cantidad por hoja se ajusta a la altura de la pantalla), encabezado compacto en una sola fila y tabla de diferencias plegada. Al imprimir salen todos los armados de todas las medidas.
+
+- Armados: se quito el boton 'Editar armados'. Solo se pueden intercambiar (arrastrando) etiquetas identicas (mismas piezas pedidas, mismas cavidades y mismas piezas por cavidad) dentro de la misma medida/acabado/suaje/material, asi la produccion no cambia. Cada hoja (flechas) junta todos los armados que son intercambiables entre si; los que no, van juntos en una sola hoja (con scroll si hace falta).
+
+- Armados, etapa 1 (pantalla unica): se quitaron las pantallas 01/02/03, los botones de calcular, los KPI, textos de ayuda y los dialogos 'Casos especiales' y 'Borrar datos'. Ahora hay una tabla con una fila por medida (suaje, cavidades y resultado con semaforo del 10%) y debajo las tiras de la medida elegida. Si la Opcion 1 pasa del 10%, se propone sola la mejor opcion (la que cumple con menos metros) y las 3 quedan en un selector. Barra: Nuevo pedido, Imprimir/PDF, Guardar pedido. 'ver / editar SKU' esta junto al folio. Pendiente: etapa 2 (catalogos de suajes a tablas de la base) y etapa 3 (documento de datos para Sistemas). Al imprimir no sale la tabla de medidas.
+
+- Armados, impresion: ya no se deja una hoja en blanco al inicio (la medida puede partirse entre hojas, pero cada armado va completo) y las tiras salen mas bajas. Pedido de prueba de 49 armados y 4 medidas: de 11 a 8 hojas.
+
+- Armados, lectura del pedido: ya no se rechaza todo el pedido por una partida. Cada partida queda como entra / descartada (suajes, envios, grabados, bolsas, cajas, rollos) / error (no se entiende o no hay datos para pasar a piezas) / aviso, y se muestra en un cuadro 'Revision del pedido' (se guarda en el JSON como revision). Millares de juegos SECUENCIALES: una sola partida por juego (frente y dorso), tipoCorrida='JUEGO SECUENCIAL' separa el grupo y los metros cuentan el doble por cavidad. Juegos 'juntos' (frente y dorso en cavidades distintas) o sin decir cual: error, pendiente de programar. Se avisa si falta una comilla en el nombre, si frente y dorso traen el mismo nombre o si el consecutivo se repite. Pendiente: juegos juntos, pedidos con cuello/frente/dorso de medidas distintas, probar impresion.
+
+- Armados, juegos juntos: un juego que no dice 'secuencial' se toma como frente y dorso juntos (tipoCorrida='JUEGO JUNTO') con aviso; se confirma con las Observaciones del suaje elegido (deben decir frente y dorso / fte y dso / fte y rev). Cada par frente+dorso usa 2 cavidades (cavidades pares); los metros no se duplican. Se pasa la columna Observaciones de las listas de suajes a Armados (index.html, obs) y se muestra en el buscador. Cuello/frente/dorso de medidas distintas: se separan por medida (cada medida es su propio grupo). Interpretacion de pedidos cerrada por el usuario.
+
+- Armados: todas las cavidades van en una sola fila al eje. Se ven 12 y el resto con barra de desplazamiento lateral. Al imprimir se acomodan en filas de 12.
+
+- Armados: corregido que la sección se quedaba visible debajo de Suajes y otras pestañas (una regla de estilo anulaba el atributo oculto). Armados es pestaña aparte y solo se ve cuando se abre.
+
+- Armados manual (mientras Sistemas migra): artefacto privado https://claude.ai/artifact/L2qZQEZfa7MhN9hJCiYDbk con las cavidades capturadas a mano, sin buscador de suajes. Copia local: armados-manual.html (no se sube a GitHub).

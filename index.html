@@ -257,6 +257,7 @@ fieldset label{flex-direction:row!important;align-items:center;gap:8px!important
     <p>La lista de cilindros viene por ahora de tu hoja "Cilindros Magnéticos". Cuando se capture la sección de Cilindros Magnéticos, la calculadora tomará esos datos.</p>
   </details>
 </section>
+<section class="wrap calc" id="armSec" hidden></section>
 <div id="suajesSec">
 <section class="kpis" aria-label="Resumen">
   <div class="wrap" id="kpis"><div class="k"><b>…</b><small>Cargando lista de suajes</small></div></div>
@@ -303,8 +304,8 @@ const STC={"Disponible":"var(--ok)","En reposición / reparación":"var(--amber)
 const PREFIX={"flexo-mx":["M"],"digital-mx":["DIG","DL"],"nilpeter-fa":["N"],"mo":["MO"],"flexo-mty":["MTY"],"digital-mty":["DMT"],"laser-dig":["SL"]};
 const HELP={"Des":"Desarrollo","Dts":"Dientes","TH":"Dientes (TH)","# Prod":"Número en producción","#":"Número en producción"};
 const PAGE=20;
-const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"]];
-const TOP=new Set(["compras","distorsion","proveedores","vendedores","materiales"]);
+const SECS=[["suajes","Suajes","#e05a2b","#13151c"],["compras","Cotizaciones y compras","#2b3a67","#ffffff"],["hot-stamping","Hot Stamping / Embosado","#e8a020","#13151c"],["folding","Suajes Folding Carton","#4263b0","#ffffff"],["sellos","Sellos Sonrisa","#44aa66","#13151c"],["cil-magneticos","Cilindros Magnéticos","#8a8fa8","#13151c"],["cil-impresores","Cilindros Impresores","#1a1d26","#ffffff"],["distorsion","Distorsión suajes flexografía","#3fa7a0","#13151c"],["armados","Armados","#3fa7a0","#13151c"],["serigrafia","Herramental Serigrafía","#b8461f","#ffffff"],["proveedores","Proveedores","#2b3a67","#ffffff"],["vendedores","Vendedores","#2b3a67","#ffffff"],["materiales","Materiales","#2b3a67","#ffffff"]];
+const TOP=new Set(["compras","distorsion","armados","proveedores","vendedores","materiales"]);
 const CATALOGO=new Set(["proveedores","vendedores","materiales"]); // se abren desde el botón Catálogos
 let ALLCATS=[];const CATSECS=new Set(["suajes","hot-stamping"]);const isObs=h=>String(h).trim().toLowerCase()==="observaciones";
 let sec="suajes",lastList=[],lastCil=[],lastCalc=null;
@@ -1584,13 +1585,15 @@ async function openCil(id){
 function initCalc(){if($("#cgr").dataset.on)return;$("#cgr").dataset.on=1;
   $("#cgr").innerHTML=`<legend>Revisar si tengo cilindro en</legend>`+Object.entries(CIL_GRUPOS).map(([k,l])=>`<label><input type="checkbox" value="${k}" checked> ${l} <small style="color:var(--muted)">(${cyl().filter(c=>c.g===k&&c.tot>0).length})</small></label>`).join("");
   $("#cform").addEventListener("input",calc);$("#cform").addEventListener("submit",e=>e.preventDefault());calc()}
+/* Armados: la herramienta vive en armados.js y se carga solo la primera vez que se abre la sección */
+function montarArmados(){loadJs("armados.js").then(()=>window.eticomArmados.montar($("#armSec"))).catch(e=>{$("#armSec").innerHTML=`<p class="notice">No se pudo abrir Armados: ${esc(e.message)}</p>`})}
 function setSec(id){sec=SECS.some(x=>x[0]===id)?id:"suajes";
   $("#catBtn")?.classList.toggle("d",CATALOGO.has(sec));$("#topmenu").innerHTML=SECS.filter(x=>TOP.has(x[0])&&!CATALOGO.has(x[0])).map(([k,l])=>`<button class="btn ${k===sec?"d":"s"}" data-sec="${k}" aria-current="${k===sec}">${l}</button>`).join("");
   $("#secs").innerHTML=SECS.filter(x=>!TOP.has(x[0])).map(([k,l,c,t])=>`<button class="sec" data-sec="${k}" aria-current="${k===sec}" style="--c:${c};--t:${t}">${l}</button>`).join("");
   const sc=SECS.find(x=>x[0]===sec);document.querySelector(".secs").style.setProperty("--sc",sc[2]);
   if(CATSECS.has(sec)&&ALLCATS.length){CATS=ALLCATS.filter(c=>c.sec===sec);if(!cur||cur.sec!==sec)setCat(CATS[0].id)}
-  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const su=CATSECS.has(sec),ca=sec==="distorsion",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||cm||co||ho||pr||ve||ma||de;$("#calcSec").hidden=!ca;$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
-  if(ca||cm||co||ho||pr||ve||ma){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
+  const pr=sec==="proveedores";$("#provSec").hidden=!pr;if(pr)renderProv();const ve=sec==="vendedores";$("#vendSec").hidden=!ve;if(ve)renderVend();const ma=sec==="materiales";$("#matSec").hidden=!ma;if(ma)renderMat();const su=CATSECS.has(sec),ca=sec==="distorsion",ar=sec==="armados",cm=sec==="cil-magneticos",co=sec==="compras";$("#compSec").hidden=!co;if(co)renderComp();const ho=!!HOJAS[HOJA_SEC[sec]];$("#hojaSec").hidden=!ho;if(ho){$("#hojaQ").value="";hojaPage=0;hojaG="";renderHoja()}$("#suajesSec").hidden=!su;$("#soon").hidden=su||ca||ar||cm||co||ho||pr||ve||ma||de;$("#calcSec").hidden=!ca;$("#armSec").hidden=!ar;if(ar)montarArmados();$("#cilSec").hidden=!cm;if(ca)initCalc();if(cm)renderCil();
+  if(ca||ar||cm||co||ho||pr||ve||ma){if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(!su){const l=SECS.find(x=>x[0]===sec)[1];$("#soon").innerHTML=`<div class="dots" aria-hidden="true"><i style="background:var(--orange)"></i><i style="background:var(--amber)"></i><i style="background:var(--silver)"></i><i style="background:var(--dark)"></i></div><h2>${esc(l)}</h2><p>Sección en construcción. Aquí se van a registrar y consultar los herramentales de ${esc(l)}, con su estatus, historial y firma, igual que en Suajes.</p>`;
     if(location.hash!=="#"+sec)history.replaceState(null,"","#"+sec)}
   else if(cur&&CATS.includes(cur)&&location.hash!=="#"+cur.id)history.replaceState(null,"","#"+cur.id);}
@@ -1854,7 +1857,11 @@ window.eticomCatalogos().then(({listas:d,cilindros,hojas})=>{
   HOJAS=hojas||{};
   CIL.length=0;CIL.push(...cilindros);delete $("#cgr").dataset.on;
   d.forEach(c=>{if(c.id==="nilpeter-fa"&&!c.headers.includes("Tipo de cilindro")){const i=c.headers.indexOf("Observaciones");c.headers.splice(i,0,"Tipo de cilindro");c.rows.forEach(r=>r.splice(i,0,""))}});
-  d.forEach(c=>c.sec=c.sec||"suajes");ALLCATS=d;const h=location.hash.slice(1);const hc=d.find(c=>c.id===h);
+  d.forEach(c=>c.sec=c.sec||"suajes");ALLCATS=d;
+  /* Armados toma de aquí los suajes de Digital México, Digital MTY y Suajes Láser Digital (con sus cavidades al eje) */
+  window.eticomSuajesArmados=()=>["digital-mx","digital-mty","laser-dig"].flatMap(id=>{const c=ALLCATS.find(x=>x.id===id);if(!c)return [];const h=c.headers,n=h.indexOf("No."),m=h.indexOf("Medida"),e=h.indexOf("Eje"),f=h.indexOf("Forma"),p=h.indexOf("#"),ob=h.indexOf("Observaciones"),v=(t,i)=>i<0?"":String(t.vals[i]??"").trim();
+    return tools(c).filter(t=>!t.note).map(t=>({lista:c.id,label:c.label,numero:v(t,n)||String(t.no),medida:v(t,m),eje:v(t,e),forma:v(t,f),prod:v(t,p),obs:v(t,ob),status:t.status}))});
+const h=location.hash.slice(1);const hc=d.find(c=>c.id===h);
   const s0=hc?hc.sec:SECS.some(x=>x[0]===h)?h:"suajes";CATS=d.filter(c=>c.sec===(CATSECS.has(s0)?s0:"suajes"));setCat(hc?h:CATS[0].id);setSec(s0);
   const tm=setTimeout(()=>{if(!db){$("#mode").hidden=false;$("#mode").textContent="Conectando con la base compartida… Mientras tanto puedes consultar la lista."}},4000);
   (async()=>{
