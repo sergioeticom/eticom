@@ -97,7 +97,7 @@ const CSS = `
 #armSec .arm-tira .tot{margin-left:auto;color:var(--muted)}
 #armSec .arm-rail{background:#1a1d26;padding:6px 12px;border-top:2px dashed #3c4152;border-bottom:2px dashed #3c4152;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-cels{display:flex;gap:6px;flex-wrap:nowrap;flex:1;min-width:0;overflow-x:auto;padding-bottom:6px}
-#armSec .arm-cels .arm-cel{flex:0 0 calc((100% - 66px)/12);min-width:84px;max-width:none}
+#armSec .arm-cels .arm-cel{flex:0 0 calc((100% - (var(--col,12) - 1)*6px)/var(--col,12));min-width:84px;max-width:none}
 #armSec .arm-cels .arm-cel b{-webkit-line-clamp:2;word-break:break-word}
 #armSec .arm-eje{display:flex;align-items:center;gap:10px;color:#ff4d4d;margin:0 0 4px 34px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #armSec .arm-eje b{font-family:var(--disp);font-size:17px;letter-spacing:.2em;line-height:1}
@@ -687,7 +687,7 @@ function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed,gi,slotId){
     const mover=ed&&ed.edit?'<select class="mv" aria-label="Cambiar con otro SKU" onchange="ARM.cambiar('+ed.gi+','+a.id+',this.value)"><option value="">Cambiar con…</option>'+ed.skus.filter(s=>s[3]!==ed.slot).map(s=>'<option value="'+s[0]+'">Armado '+s[2]+' · '+E(s[1])+'</option>').join('')+'</select>':''
     return '<div class="arm-cel" '+(ed?'data-gi="'+ed.gi+'" data-id="'+a.id+'" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">'+(g.run==='JUEGO JUNTO'?'PAR '+(j+1)+' · FTE + DSO':'C'+(j+1))+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+(g.run?' juegos':' pzas')+'</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
   }).join('')
-  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t,g.run==='JUEGO SECUENCIAL')+' por cavidad</span><span class="tot">'+(g.run==='JUEGO JUNTO'?cavs+(cavs===1?' par F+D · ':' pares F+D · '):cavs+' cav. · ')+F(t)+(g.run?' juegos':' pzas')+' c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t,g.run==='JUEGO SECUENCIAL')+' por cavidad</span><span class="tot">'+(g.run==='JUEGO JUNTO'?cavs+(cavs===1?' par F+D · ':' pares F+D · '):cavs+' cav. · ')+F(t)+(g.run?' juegos':' pzas')+' c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels" style="--col:'+Math.min(cells.length||1,12)+'">'+celdas+'</div></div></div></section>'
 }
 function reviewGroup(i){
   reviewKey=groups[i].key
