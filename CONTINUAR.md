@@ -204,3 +204,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Armados: todas las cavidades van en una sola fila al eje. Se ven 12 y el resto con barra de desplazamiento lateral. Al imprimir se acomodan en filas de 12.
 
 - Armados: corregido que la sección se quedaba visible debajo de Suajes y otras pestañas (una regla de estilo anulaba el atributo oculto). Armados es pestaña aparte y solo se ve cuando se abre.
+
+- Armados manual (mientras Sistemas migra): artefacto privado https://claude.ai/artifact/L2qZQEZfa7MhN9hJCiYDbk con las cavidades capturadas a mano, sin buscador de suajes. Copia local: armados-manual.html (no se sube a GitHub).
