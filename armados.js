@@ -160,6 +160,7 @@ const CSS = `
 .arm-sug .no{color:var(--muted)}
 #armSec .titulo-armado,#armSec .titulo-individual{display:none}
 #armSec.arm-hoja3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+#armSec[hidden]{display:none}
 #armSec.arm-hoja3>.ch,#armSec.arm-hoja3 .arm-kpis,#armSec.arm-hoja3 .armados-resumen h2,#armSec.arm-hoja3 .armados-resumen button,#armSec.arm-hoja3 .arm-edicion span,#armSec.arm-hoja3 .medida-configurada>p.ok,#armSec.arm-hoja3 .medida-configurada>p:not(.ok):not(.warn){display:none}
 #armSec.arm-hoja3>[data-id=head]{order:1}
 #armSec.arm-hoja3>.arm-tabs{order:2}

@@ -202,3 +202,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Armados, juegos juntos: un juego que no dice 'secuencial' se toma como frente y dorso juntos (tipoCorrida='JUEGO JUNTO') con aviso; se confirma con las Observaciones del suaje elegido (deben decir frente y dorso / fte y dso / fte y rev). Cada par frente+dorso usa 2 cavidades (cavidades pares); los metros no se duplican. Se pasa la columna Observaciones de las listas de suajes a Armados (index.html, obs) y se muestra en el buscador. Cuello/frente/dorso de medidas distintas: se separan por medida (cada medida es su propio grupo). Interpretacion de pedidos cerrada por el usuario.
 
 - Armados: todas las cavidades van en una sola fila al eje. Se ven 12 y el resto con barra de desplazamiento lateral. Al imprimir se acomodan en filas de 12.
+
+- Armados: corregido que la sección se quedaba visible debajo de Suajes y otras pestañas (una regla de estilo anulaba el atributo oculto). Armados es pestaña aparte y solo se ve cuando se abre.
