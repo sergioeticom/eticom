@@ -10,6 +10,23 @@ const CSS = `
 #armSec h2{font:400 26px/1.1 var(--disp);letter-spacing:.03em;margin:4px 0 8px}
 #armSec p{margin:6px 0 12px}
 #armSec .arm-bar{padding:6px 0 10px;justify-content:flex-end}
+#armSec [data-id=err]{color:#d62828;font-weight:700;margin:0}
+#armSec.arm-hoja3>[data-id=err]{order:4;flex:0 0 100%}
+#armSec .arm-carga{display:flex;flex-direction:column;align-items:center;gap:12px;padding:48px 20px;margin:12px 0;border:2px dashed #9aa3b2;border-radius:12px;text-align:center}
+#armSec .arm-carga b{font-size:22px}
+#armSec .arm-medidas{margin:4px 0 8px}
+#armSec .arm-medidas table{width:100%}
+#armSec .arm-medidas tr.sel td{background:#e8f6f5}
+#armSec .arm-medidas tr.sel td:first-child{box-shadow:inset 4px 0 0 #3fa7a0}
+#armSec .arm-medidas input[type=number]{width:64px}
+#armSec .arm-medidas .arm-suaje{width:150px}
+#armSec .detalle-individual{font-size:15px;margin:6px 0}
+#armSec .arm-fila-btn{background:none;border:0;padding:4px 2px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+#armSec .arm-fila-btn small{display:block;opacity:.7}
+#armSec .arm-res.ok{color:#117a3d;font-weight:700}
+#armSec .arm-res.no{color:#d62828;font-weight:700}
+#armSec .arm-res.pend{color:#8a6d00;font-weight:700}
+#armSec .arm-propone{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;border-radius:8px;margin:4px 0;font-size:13px}
 #armSec .arm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 4px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 #armSec section{border:1px solid var(--line);border-radius:8px;padding:16px;margin:14px 0;background:var(--surface)}
 #armSec .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
@@ -135,7 +152,7 @@ const CSS = `
 .arm-sug .no{color:var(--muted)}
 #armSec .titulo-armado,#armSec .titulo-individual{display:none}
 #armSec.arm-hoja3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
-#armSec.arm-hoja3>.ch,#armSec.arm-hoja3 .arm-kpis,#armSec.arm-hoja3 [data-id=head] small,#armSec.arm-hoja3 .armados-resumen h2,#armSec.arm-hoja3 .armados-resumen button,#armSec.arm-hoja3 .arm-edicion span,#armSec.arm-hoja3 .medida-configurada>p.ok,#armSec.arm-hoja3 .medida-configurada>p:not(.ok):not(.warn){display:none}
+#armSec.arm-hoja3>.ch,#armSec.arm-hoja3 .arm-kpis,#armSec.arm-hoja3 .armados-resumen h2,#armSec.arm-hoja3 .armados-resumen button,#armSec.arm-hoja3 .arm-edicion span,#armSec.arm-hoja3 .medida-configurada>p.ok,#armSec.arm-hoja3 .medida-configurada>p:not(.ok):not(.warn){display:none}
 #armSec.arm-hoja3>[data-id=head]{order:1}
 #armSec.arm-hoja3>.arm-tabs{order:2}
 #armSec.arm-hoja3>.arm-bar{order:3;margin-left:auto}
@@ -162,7 +179,7 @@ body.arm-imprimiendo header.top{padding:0 0 6px}
 body.arm-imprimiendo header.top img{width:58mm!important}
 body.arm-imprimiendo header.top .dots{display:none}
 #armSec{max-width:none;padding:0}
-#armSec .arm-bar,#armSec .arm-tabs,#armSec .arm-opbar,#armSec .arm-hojas,#armSec .arm-fams,#armSec .arm-edicion,#armSec .arm-nuevo,#armSec .arm-cel .mv,#armSec details,#armSec .edit,#armSec footer,#armSec button,#armSec .arm-kpis,#armSec .armados-resumen,#armSec .ch{display:none!important}
+#armSec .arm-bar,#armSec .arm-tabs,#armSec .arm-opbar,#armSec .arm-hojas,#armSec .arm-fams,#armSec .arm-edicion,#armSec .arm-nuevo,#armSec .arm-cel .mv,#armSec details,#armSec .edit,#armSec footer,#armSec button,#armSec .arm-kpis,#armSec .armados-resumen,#armSec .ch,#armSec .arm-medidas,#armSec .arm-propone,#armSec .arm-carga{display:none!important}
 #armSec section{padding:5px;margin:3px}
 #armSec article{overflow:visible}
 #armSec th,#armSec td{padding:4px;font-size:10px}
@@ -192,26 +209,12 @@ body.arm-imprimiendo header.top .dots{display:none}
 section.medida-configurada{}
 `;
 const HTML = `
-<div class="ch"><h2>Armados de impresión digital</h2><p>Abre el pedido en Word, escribe el número de suaje de cada medida para traer sus cavidades al eje (listas Digital México, Digital MTY y Suajes Láser Digital) y calcula los armados.</p></div>
-<div class="bar arm-bar"><button type="button" data-id="requestClear">Borrar datos del pedido</button><button type="button" onclick="ARM.openOrder()">Nuevo pedido</button><button type="button" onclick="ARM.print()">Imprimir / PDF</button><button type="button" class="go" onclick="ARM.save()">Guardar pedido</button></div>
+<div class="bar arm-bar"><button type="button" onclick="ARM.nuevo()">Nuevo pedido</button><button type="button" onclick="ARM.print()">Imprimir / PDF</button><button type="button" class="go" onclick="ARM.save()">Guardar pedido</button></div>
 <div data-id="head"></div>
-<nav class="arm-tabs" data-nav aria-label="Pasos de armados"><button class="tab" type="button" onclick="ARM.show(0)">01 · Grupos</button><button class="tab" type="button" onclick="ARM.show(1)">02 · SKU</button><button class="tab" type="button" onclick="ARM.todo()">03 · Armados</button></nav>
+<input type="file" data-id="file" accept=".docx,.json" hidden onchange="ARM.loadOrder()"><p data-id="err" role="alert"></p>
 <div data-id="view"></div>
-<footer class="how">Los cambios se conservan en esta pantalla. Usa «Guardar pedido» antes de salir para descargar una copia editable en JSON; puedes volver a cargarla desde «Nuevo pedido».</footer>
 <div class="arm-sug" data-id="sug" hidden></div>
-<dialog data-id="clearBox" aria-labelledby="armClearTitle">
-<h2 id="armClearTitle">¿Borrar los datos del pedido?</h2>
-<p>Se eliminarán el cliente, el folio, los SKU, las medidas, las cavidades y los armados de este pedido.</p>
-<div class="row"><button data-id="cancelClear" type="button" autofocus>Cancelar</button><button data-id="acceptClear" class="go" type="button">Sí, borrar pedido</button></div>
-</dialog>
-<dialog data-id="loadBox"><h2>Nuevo pedido</h2><p>Abre un Word de Eticom (.docx) con la tabla Cantidad y Descripción. El consecutivo es opcional. También puedes recuperar un pedido guardado (.json).</p>
-<input type="file" data-id="file" accept=".docx,.json">
-<p data-id="err" role="alert"></p><div class="row"><button class="go" type="button" onclick="ARM.loadOrder()">Abrir pedido</button><button type="button" onclick="ARM.cerrar('loadBox')">Cancelar</button></div></dialog>
 <dialog data-id="editor"><form data-id="form"><h2>Editar SKU</h2><div data-id="inputs"></div><p data-id="msg"></p><button class="go">Aplicar</button> <button type="button" onclick="ARM.cerrar('editor')">Cancelar</button></form></dialog>
-<dialog data-id="special"><h2>Casos especiales · reducción por SKU</h2>
-<p>Elige cuánto se permite reducir del pedido original, sumando todas las cavidades del SKU. El cálculo prueba primero sin reducciones. Solo reduce para cubrir pendientes o ahorrar armados. El límite de 1,000 permite también 500.</p>
-<p>El cálculo usa los permisos que elijas para cada SKU.</p>
-<div class="cuts" data-id="cutRows"></div><div class="row"><button class="go" type="button" onclick="ARM.applyCuts()">Aplicar y recalcular</button><button type="button" onclick="ARM.quitarTodos()">Quitar todos</button><button type="button" onclick="ARM.cerrar('special')">Cancelar</button></div></dialog>
 `;
 window.eticomArmados = {
   montar(host) {
@@ -372,9 +375,6 @@ let rows=all(doc,'tbl').flatMap(tbl=>wordRows(Array.from(tbl.children).filter(r=
 return {rows,folio:idx<0?'':ps[idx].match(/\d+/)?.[0]||'',client:orderClient(ps),caps:{}}}
 // Validación de las partidas antes de guardarlas.
 function validate(a){if(!a.length)throw Error('No hay partidas para importar');let seen=new Set();a.forEach((x,i)=>{clean(x);x.id=i+1;if(x.code && seen.has(x.code))throw Error('Consecutivo duplicado '+x.code);seen.add(x.code)})}
-$('requestClear').addEventListener('click', () => $('clearBox').showModal())
-$('cancelClear').addEventListener('click', () => $('clearBox').close())
-$('acceptClear').addEventListener('click', clearOrder)
 // Almacenamiento en memoria. Sustituir estas funciones por llamadas a la API.
 function emptyOrder(){return {client:'',folio:'',rows:[],caps:{},dies:{}}}
 function dimensiones(size){
@@ -463,7 +463,6 @@ async function leerArchivoPedido(f){
 function cargarEjemplo(){replaceOrder(desnormalizarPedido(structuredClone(DATOS_EJEMPLO)))}
 
 function clearOrder(){
-  $('clearBox').close()
   guardarRegistroPedido(emptyOrder())
   dirty=false
   limit=1
@@ -472,8 +471,8 @@ function clearOrder(){
   $('err').textContent=''
   show(0)
 }
-function openOrder(){$('file').value='';$('err').textContent='';$('loadBox').showModal()}
-function replaceOrder(o){validate(o.rows);if(dirty&&!confirm('¿Reemplazar el pedido actual y descartar cambios sin guardar?'))return;guardarRegistroPedido(o);restaurarManual(o.manualRows);dirty=false;limit=[0,1,2].includes(o.limit)?o.limit:1;reviewKey=null;$('loadBox').close();show(0)}
+function nuevo(){if(dirty&&!confirm('Hay cambios sin guardar. ¿Empezar un pedido nuevo?'))return;clearOrder()}
+function replaceOrder(o){validate(o.rows);if(dirty&&!confirm('¿Reemplazar el pedido actual y descartar cambios sin guardar?'))return;guardarRegistroPedido(o);restaurarManual(o.manualRows);dirty=false;limit=[0,1,2].includes(o.limit)?o.limit:1;reviewKey=null;show(0)}
 async function loadOrder(){try{
 const f=$('file').files[0]
 if(!f)throw Error('Selecciona un archivo de pedido.')
@@ -482,7 +481,7 @@ o.client=o.client||f.name.replace(/\.[^.]+$/,'')
 o.folio=o.folio||'—'
 o.caps=o.caps||{}
 o.dies=o.dies||{}
-replaceOrder(o)}catch(e){$('err').textContent=e.message}}
+replaceOrder(o);$('file').value=''}catch(e){$('err').textContent=e.message}}
 function skuLabel(id,delta){
   return delta>0?'<mark class="extra-sku" title="+'+F(delta)+' piezas">'+id+'</mark>':id
 }
@@ -493,11 +492,6 @@ function markAudit(row){
 function difference(d){return d===0?'0':'<b class="'+(d>0?'positive':'negative')+'">'+(d>0?'+':'−')+F(Math.abs(d))+'</b>'}
 function permission(x){return [500,1000].includes(x.cut)&&x.cut<x.q?x.cut:0}
 function sharedRows(){return groups.filter(g=>g.items.length>1).flatMap(g=>g.items)}
-function openCuts(){
-$('cutRows').innerHTML=table(['SKU','Medida','Consecutivo','Producto','Pedido','Máximo a reducir'],sharedRows().map(x=>[x.id,E(x.size),E(x.code||'—'),E(x.name),F(x.q),'<select aria-label="Máximo a reducir SKU '+x.id+'" id="cut'+x.id+'">'+[0,500,1000].filter(v=>v<x.q).map(v=>'<option value="'+v+'" '+(permission(x)===v?'selected':'')+'>'+(v?'Hasta −'+F(v):'Sin reducción')+'</option>').join('')+'</select>']))
-$('special').showModal()}
-function applyCuts(){guardarReducciones(new Map(sharedRows().map(x=>[x.id,Number($('cut'+x.id).value)])));dirty=true;$('special').close();show(2)}
-function cutButton(){let shared=sharedRows();if(!shared.length)return '';let c=shared.filter(permission).length;return '<button class="edit" onclick="ARM.openCuts()">Casos especiales · '+(c?c+' SKU con permiso':'Sin reducciones')+'</button>'}
 // Compare complete layouts in production order of priority.
 // Motor de optimización de armados
 function compareCosts(a,b){
@@ -569,19 +563,19 @@ const o=leerPedido()
 for(let x of o.rows){let key=claveGrupo(x);if(!m.has(key))m.set(key,{key,...x,items:[]});m.get(key).items.push(x)}
 groups=[...m.values()].sort((a,b)=>a.size.localeCompare(b.size,'es',{numeric:true})||a.finish.localeCompare(b.finish))
 for(let g of groups){if(g.items.length===1)g.items[0].cut=0;let n=Number(o.caps[g.key]);g.n=Number.isInteger(n)&&n>0&&n<=32?n:0}}
-function setCap(i,v){let n=Number(v);if(v&&(!Number.isInteger(n)||n<1||n>32)){alert('Usa entre 1 y 32 cavidades enteras.');show(0);return}
-guardarCavidades(groups[i].key,n);dirty=true;regroup();summary()}
-function summary(){let r=leerPedido().rows;$('head').innerHTML='<small>PEDIDO · '+E(leerPedido().folio)+'</small><h1>'+E(leerPedido().client||'Pedido en blanco')+'</h1><div class="arm-kpis">'+[['Etiquetas',F(sum(r))],['SKU',r.length],['Medidas',new Set(r.map(x=>x.size)).size],['Grupos con cavidades',groups.filter(g=>g.n).length+' / '+groups.length]].map(([l,v])=>'<div class="k"><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div>'}
+function setCap(i,v){let n=Number(v);if(v&&(!Number.isInteger(n)||n<1||n>32)){alert('Usa entre 1 y 32 cavidades enteras.');show(2);return}
+guardarCavidades(groups[i].key,n);dirty=true;show(2)}
+function summary(){const o=leerPedido(),r=o.rows;$('head').innerHTML=r.length?'<small>PEDIDO · '+E(o.folio)+' · '+F(sum(r))+' etiquetas · '+r.length+' SKU · <a href="#" onclick="ARM.show(1);return false">ver / editar SKU</a></small><h1>'+E(o.client||'Pedido en blanco')+'</h1>':''}
+function vacio(){return '<div class="arm-carga"><b>Carga el pedido</b><span>Arrastra aquí el Word del pedido (.docx) o un pedido guardado (.json)</span><div class="row"><button type="button" class="go" onclick="ARM.elegirArchivo()">Elegir archivo</button><button type="button" onclick="ARM.edit(0)">Capturar a mano</button></div></div>'}
 function show(p){
-page=p;R.classList.toggle('arm-hoja3',p===2);regroup();if(reviewKey&&!groups.some(g=>g.key===reviewKey))reviewKey=null;summary();R.querySelectorAll('[data-nav] button').forEach((b,i)=>b.setAttribute('aria-selected',String(p===i)))
-let r=leerPedido().rows
-if(p===0)$('view').innerHTML='<section><h2>Configuración por medida y acabado</h2><p>Escribe el número de suaje de cada grupo (o captura las cavidades al eje a mano) y elige «Ver distribución» para calcular una medida. Puedes comparar las cantidades pedidas con la producción de cada SKU.</p>'+table(['Medida · mm','Acabado','Suaje','Material','SKU','Millares','No. de suaje','Al eje','Detalle'],groups.map((g,i)=>[E(g.size),E(g.finish),E(g.die),E(g.stock==='COUCHÉ'?'Couché':g.stock),g.items.length,F(sum(g.items)/1000),celdaSuaje(g,i),'<input aria-label="Cavidades grupo '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)">','<button onclick="ARM.detail('+i+')">Ver SKU</button> <button class="go" onclick="ARM.reviewGroup('+i+')">Ver distribución</button>']))+'<p>«Sin laminado» y «sin acabado» se agrupan como sin acabado. Los grupos de un solo SKU se calculan por armado directo.</p><div class="row"><button class="go" onclick="ARM.todo()">Calcular todas las medidas</button><button onclick="ARM.show(1)">Revisar partidas</button><button onclick="ARM.print()">Imprimir resumen</button></div></section>'
-if(p===1)detail(-1)
-if(p===2)plan()}
+if(p===1)return detail(-1)
+page=2;R.classList.add('arm-hoja3');regroup();if(reviewKey&&!groups.some(g=>g.key===reviewKey))reviewKey=null;summary()
+if(!leerPedido().rows.length){$('view').innerHTML=vacio();return}
+plan()}
 function detail(i){
 page=1;R.querySelectorAll('[data-nav] button').forEach((b,j)=>b.setAttribute('aria-selected',String(j===1)))
 let a=i<0?leerPedido().rows:groups[i].items
-$('view').innerHTML='<section><div class="row"><h2>'+a.length+' SKU · '+F(sum(a))+' etiquetas</h2><button onclick="ARM.show(1)">Ver todos</button><button onclick="ARM.edit(0)">Agregar SKU</button><button onclick="ARM.print()">Imprimir</button></div><p>Los números siguen el orden del pedido. Puedes consultar la descripción original al editar.</p>'+table(['#','Consecutivo','Millares','Producto','Descripción','Medida','Acabado','Suaje','Material',''],a.map(x=>[x.id,E(x.code||'—'),F(x.q/1000),E(x.name),E(x.side===pendingField?'—':x.side),E(x.size),E(x.finish),E(x.die),E(x.stock==='COUCHÉ'?'Couché':x.stock),'<button onclick="ARM.edit('+x.id+')">Editar</button>']))+'</section>'}
+$('view').innerHTML='<section><div class="row"><h2>'+a.length+' SKU · '+F(sum(a))+' etiquetas</h2><button class="go" onclick="ARM.show(2)">← Volver a medidas</button><button onclick="ARM.edit(0)">Agregar SKU</button><button onclick="ARM.print()">Imprimir</button></div><p>Los números siguen el orden del pedido. Puedes consultar la descripción original al editar.</p>'+table(['#','Consecutivo','Millares','Producto','Descripción','Medida','Acabado','Suaje','Material',''],a.map(x=>[x.id,E(x.code||'—'),F(x.q/1000),E(x.name),E(x.side===pendingField?'—':x.side),E(x.size),E(x.finish),E(x.die),E(x.stock==='COUCHÉ'?'Couché':x.stock),'<button onclick="ARM.edit('+x.id+')">Editar</button>']))+'</section>'}
 function edit(id){
 let x=leerPedido().rows[id-1]||{},keys={code:'Consecutivo (opcional)',q:'Millares',name:'Producto',side:'Frente o dorso',size:'Medida en mm',finish:'Acabado',die:'Suaje / forma',stock:'Material'}
 $('inputs').innerHTML=Object.entries(keys).map(([k,l])=>'<label>'+l+'<input '+(k==='code'?'':'required')+' name="'+k+'" '+(k==='q'?'type="number" min="0.001" step="0.001"':'')+' value="'+E(k==='q'?(x.q?x.q/1000:''):x[k])+'"></label>').join('')+'<p><small>'+E(x.source)+'</small></p>'+(id?'<button type="button" onclick="ARM.removeSku('+id+')">Quitar partida</button>':'')
@@ -621,10 +615,6 @@ function paginaTiras(g,gi,arr){
   const hs=hojasDeTiras(arr),total=hs.length,h=Math.min(hojas.get(g.key)||0,total-1);hojas.set(g.key,h)
   const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span'+(hs[h].sin?' class="arm-sin"':'')+'>Hoja <b>'+(h+1)+'</b> de '+total+' · '+hs[h].titulo+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
   return nav+'<div class="arm-tiras">'+hs[h].lista.map(o=>o.h).join('')+'</div>'
-}
-function pestanasFamilias(clave){
-  if(groups.length<2)return ''
-  return '<div class="arm-fams">'+groups.map((g,i)=>'<button class="tab" type="button" aria-selected="'+(g.key===clave)+'" onclick="ARM.reviewGroup('+i+')">'+E(g.size)+' mm<small> · '+E(g.finish)+(g.stock&&g.stock!=='COUCHÉ'?' · '+E(g.stock):'')+' · '+g.items.length+' SKU</small></button>').join('')+'</div>'
 }
 function barraEdicion(g,gi,r){
   const aviso=avisoManual.get(g.key)||''
@@ -701,7 +691,7 @@ function excessWarning(requested,extra){
 // Opción 2: recalcular quitando cavidades de las medidas que más excedente generan, hasta no pasar del 10%.
 // Opción 3: mantener todas las cavidades y sacar de los armados los SKU que más excedente generan; cada uno corre solo, uno tras otro.
 // En las opciones 2 y 3 se busca primero el cambio que más excedente quita por cada metro impreso extra.
-let modo=1,modoFirma='',cacheEval=new Map()
+let modo=1,modoAuto=true,modoFirma='',cacheEval=new Map()
 // Armados armados a mano: por medida se guarda en qué armado (número de lugar) va cada SKU. Las cavidades y las piezas por cavidad se calculan solas.
 const manual=new Map(),ultimoPlan=new Map(),avisoManual=new Map()
 let conservarManual=false
@@ -753,8 +743,15 @@ function extraPorSku(plans){
 // La regla del 10% se aplica por familia: misma medida, acabado, suaje y material. Cada familia tiene su propio máximo.
 function resolverAjuste(){
   const firma=JSON.stringify(datosPedido)
-  if(firma!==modoFirma){modoFirma=firma;modo=1;cacheEval=new Map();if(!conservarManual)manual.clear();conservarManual=false}
-  const activos=gruposActivos(),vacio=new Set(),ns=new Map(activos.map(g=>[g.key,g.n])),solos=new Set()
+  if(firma!==modoFirma){modoFirma=firma;modo=1;modoAuto=true;cacheEval=new Map();if(!conservarManual)manual.clear();conservarManual=false}
+  if(!modoAuto||manual.size)return calcAjuste()
+  // Se propone sola la mejor opción: la 1 si todo queda dentro del 10%; si no, la que lo logre con menos metros.
+  let primero=null;const ok=[]
+  for(const m of [1,2,3]){modo=m;const a=calcAjuste();if(m===1){if(a.logra)return a;primero=a}else if(a.logra)ok.push([a,a.filas.reduce((s,f)=>s+f.fin.metros,0)])}
+  if(ok.length){ok.sort((x,y)=>x[1]-y[1]);modo=ok[0][0].modo;return ok[0][0]}
+  modo=1;return primero
+}
+function calcAjuste(){  const activos=gruposActivos(),vacio=new Set(),ns=new Map(activos.map(g=>[g.key,g.n])),solos=new Set()
   const filas=activos.map(g=>{
     const tot=sum(g.items),perm=Math.floor(tot/10),base=evaluarGrupo(g,g.n,vacio)
     if(modo===2&&g.items.length>1&&base.extra>perm){
@@ -796,21 +793,29 @@ function resolverAjuste(){
   })
   return {modo,filas,logra:filas.every(f=>f.ok),solos,ns,activos,n:g=>ns.has(g.key)?ns.get(g.key):g.n}
 }
-function panelOpciones(aj){
-  let h='<div class="arm-opciones"><div class="arm-opbar">'+[[1,'Opción 1 · Con excedentes'],[2,'Opción 2 · Quitando cavidades'],[3,'Opción 3 · Armados + SKU solos']].map(([m,t])=>'<button class="tab" type="button" aria-selected="'+(modo===m)+'" onclick="ARM.modo('+m+')">'+t+'</button>').join('')+'</div>'
-  const pct=(v,tot)=>(tot?v/tot*100:0).toFixed(1)+'%',dif=(a,b)=>a===b?'':' <small>(Op. 1: '+F(b)+')</small>'
-  if(!aj.filas.length)return h+'</div>'
-  const filas=aj.filas.map(f=>{
-    const cambio=modo===2&&f.n<f.g.n?'<div class="arm-cambios">'+f.g.n+' → '+f.n+' cav. en armados con varios SKU</div>':modo===3&&f.g.items.some(x=>aj.solos.has(x.id))?'<div class="arm-cambios">SKU solos: '+f.g.items.filter(x=>aj.solos.has(x.id)).map(x=>'#'+x.id).join(', ')+'</div>':''
-    return '<tr class="'+(f.ok?'fok':'fno')+'"><td>'+(f.ok?'✔ ':'✖ ')+'<b>'+E(f.g.size)+' mm</b> · '+E(f.g.finish)+' · '+E(f.g.stock==='COUCHÉ'?'Couché':f.g.stock)+cambio+'</td><td><b>'+F(f.fin.extra)+'</b> ('+pct(f.fin.extra,f.tot)+')'+(modo>1?dif(f.fin.extra,f.base.extra):'')+'</td><td>'+F(f.perm)+'</td><td>'+f.fin.armados+(modo>1?dif(f.fin.armados,f.base.armados):'')+'</td><td>'+F(Math.round(f.fin.metros))+' m'+(modo>1?dif(Math.round(f.fin.metros),Math.round(f.base.metros)):'')+'</td></tr>'
-  }).join('')
-  h+='<div class="'+(aj.logra?'ok':'order-excess')+' arm-opcion-activa" role="status"><table class="arm-resumen"><thead><tr><th>'+(manual.size?'Manual':'Opción '+modo)+' · '+(aj.logra?'todas dentro del 10%':'hay familias que pasan del 10%')+'</th><th>Etiquetas extra</th><th>Máximo (10%)</th><th>Armados</th><th>Metros</th></tr></thead><tbody>'+filas+'</tbody></table></div>'
-  return h+'</div>'
+function tablaMedidas(aj,clave){
+  const filaDe=new Map(aj.filas.map(f=>[f.g.key,f])),pct=(v,tot)=>(tot?v/tot*100:0).toFixed(1)+'%'
+  const fila=(g,i)=>{
+    const f=filaDe.get(g.key);let res
+    if([g.size,g.die,g.finish,g.stock].includes(pendingField))res='<span class="arm-res no">Faltan datos del SKU</span>'
+    else if(!g.n)res='<span class="arm-res pend">Escribe el suaje</span>'
+    else if(f){
+      const nota=aj.modo===2&&f.n<f.g.n?' · '+f.g.n+'→'+f.n+' cav.':aj.modo===3&&f.g.items.some(x=>aj.solos.has(x.id))?' · SKU solos: '+f.g.items.filter(x=>aj.solos.has(x.id)).map(x=>'#'+x.id).join(', '):''
+      res='<span class="arm-res '+(f.ok?'ok':'no')+'">'+(f.ok?'✔ ':'✖ ')+pct(f.fin.extra,f.tot)+' extra</span> <small>'+f.fin.armados+(f.fin.armados===1?' armado · ':' armados · ')+F(Math.round(f.fin.metros))+' m'+nota+'</small>'
+    }else res=''
+    return '<tr class="'+(g.key===clave?'sel':'')+'"><td><button type="button" class="arm-fila-btn" onclick="ARM.reviewGroup('+i+')"><b>'+E(g.size)+' mm</b> · '+E(g.finish)+'<small>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+'</small></button></td><td>'+g.items.length+'</td><td>'+F(sum(g.items)/1000)+'</td><td>'+celdaSuaje(g,i)+'</td><td><input aria-label="Cavidades al eje, medida '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)"></td><td>'+res+'</td></tr>'
+  }
+  return '<section class="arm-medidas"><table><thead><tr><th>Medida · acabado</th><th>SKU</th><th>Millares</th><th>No. de suaje</th><th>Cav. al eje</th><th>Resultado (máx. 10% extra)</th></tr></thead><tbody>'+groups.map(fila).join('')+'</tbody></table></section>'
+}
+function selectorOpciones(aj){
+  if(!aj.filas.some(f=>f.base.extra>f.perm))return ''
+  const nombres={1:'Con excedentes',2:'Quitando cavidades',3:'Armados + SKU solos'}
+  return '<div class="arm-propone '+(aj.logra?'ok':'order-excess')+'"><span>Con la Opción 1 hay medidas que pasan del 10%. '+(modoAuto?'Se propone':'Mostrando')+' la Opción '+aj.modo+'.'+(aj.logra?'':' Aun así hay medidas fuera del 10%.')+'</span><span class="arm-opbar">'+[1,2,3].map(m=>'<button class="tab" type="button" aria-selected="'+(aj.modo===m)+'" onclick="ARM.modo('+m+')">'+m+' · '+nombres[m]+'</button>').join('')+'</span></div>'
 }
 function plan(){
 const ajuste=resolverAjuste()
 const colorFor=paletteGenerator(),colorSkuGen=paletteGenerator(),coloresSku=new Map(),colorSku=id=>{if(!coloresSku.has(id))coloresSku.set(id,colorSkuGen(id));return coloresSku.get(id)}
-const clave=imprimiendoTodo?null:(reviewKey||(groups[0]&&groups[0].key)),tirasArr=[]
+const clave=imprimiendoTodo?null:(reviewKey||(groups.find(g=>g.n&&g.items.length>1)||groups.find(g=>g.n)||groups[0]).key),tirasArr=[]
 let orderExtra=0
 let html='',direct=0,rounding=0,no=0,produced=0,over=0,reduced=0,pending=0
 for(let [index,g] of groups.entries()){
@@ -829,8 +834,8 @@ if(n && ![g.size,g.die,g.finish,g.stock].includes(pendingField)){
 if(clave && g.key!==clave)continue
 const tituloImpreso=E(g.size)+' mm · '+n+(n===1?' cavidad':' cavidades')+' al eje'
 html+='<section class="'+(n?'medida-configurada':'')+'"><h2>'+[g.size+' mm',g.finish,g.die].map(E).join(' · ')+'</h2><p>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+' · '+g.items.length+' SKU · '+F(sum(g.items))+' etiquetas</p>'+(n?'<h2 class="titulo-individual">'+tituloImpreso+'</h2>':'')
-if([g.size,g.die,g.finish,g.stock].includes(pendingField)){pending+=sum(g.items);html+='<div class="warn">Completa los datos por revisar en «02 · SKU» para calcular este grupo.</div></section>';continue}
-if(!n){pending+=sum(g.items);html+='<div class="warn"><label>Cavidades al eje <input type="number" min="1" max="32" aria-label="Cavidades al eje" onchange="ARM.setCap('+index+',this.value);ARM.show(2)"></label> Indica las cavidades para calcular esta medida.</div></section>';continue}
+if([g.size,g.die,g.finish,g.stock].includes(pendingField)){pending+=sum(g.items);html+='<div class="warn">Completa los datos por revisar en «ver / editar SKU» para calcular esta medida.</div></section>';continue}
+if(!n){pending+=sum(g.items);html+='<div class="warn">Escribe el número de suaje (o las cavidades al eje) en la fila de esta medida para calcularla.</div></section>';continue}
 if(g.items.length===1){
 let x=g.items[0],each=Math.ceil(x.q/n),total=each*n,delta=total-x.q
 if(delta>x.q){pending+=x.q;html+='<p class="warn">SKU '+x.id+' pendiente. Con estas cavidades, el mínimo supera el 100 % extra permitido.</p></section>';continue}
@@ -874,7 +879,7 @@ if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distr
 html+=''+barraEdicion(g,index,r)+paginaTiras(g,index,tirasArr)+'<details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+='<details class="arm-detalle"><summary>Diferencias y verificación'+(diff.length?' · '+diff.length+' con diferencia':' · 0 piezas')+'</summary>'+(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'')+'<h3>Todos los SKU</h3>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
-$('view').innerHTML=panelOpciones(ajuste)+pestanasFamilias(clave)+'<section class="armados-resumen"><h2>'+(clave?E(groups.find(g=>g.key===clave).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html
+$('view').innerHTML=(imprimiendoTodo?'':tablaMedidas(ajuste,clave)+selectorOpciones(ajuste))+html
 }
 window.addEventListener('beforeprint',()=>R.querySelectorAll('[data-id="view"] details').forEach(d=>d.open=true))
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
@@ -939,6 +944,8 @@ function elegirSuaje(i,lista,numero){
   dirty=true;cerrarSug();show(0)
 }
 R.addEventListener('input',e=>{if(e.target.classList?.contains('arm-suaje'))abrirSug(e.target)})
+R.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.arm-carga'))e.preventDefault()})
+R.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('.arm-carga');if(!z)return;e.preventDefault();if(e.dataTransfer.files.length){$('file').files=e.dataTransfer.files;loadOrder()}})
 R.addEventListener('focusin',e=>{if(e.target.classList?.contains('arm-suaje'))abrirSug(e.target)})
 R.addEventListener('change',e=>{
   const t=e.target
@@ -993,7 +1000,7 @@ window.addEventListener('pointerup',e=>{
 })
 window.addEventListener('pointercancel',limpiarArrastre)
 window.addEventListener('afterprint',()=>{document.body.classList.remove('arm-imprimiendo');if(imprimiendoTodo){imprimiendoTodo=false;show(2)}})
-window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.stringify(datosPedido);modo=m;manual.clear();show(2)},
+window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.stringify(datosPedido);modo=m;modoAuto=false;manual.clear();show(2)},
   hoja:(gi,d)=>{const k=groups[gi].key;hojas.set(k,Math.max(0,(hojas.get(k)||0)+d));show(2)},
   auto:gi=>{manual.delete(groups[gi].key);show(2)},
   arrastrar:(e,gi,id)=>{e.dataTransfer.setData('text/plain',gi+':'+id)},
@@ -1018,9 +1025,8 @@ window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.str
     if(par==null){if(intento)avisoManual.set(g.key,'No se puede: solo se intercambian etiquetas idénticas (mismas piezas pedidas, mismas cavidades y mismas piezas por cavidad), para no producir más ni menos.');show(2);return}
     manual.set(g.key,base.map(s=>({t:s.t,parts:s.parts.map(([i,k])=>[i===idA?par:i===par?idA:i,k])})))
     dirty=true;show(2)},
-  show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
-  print:()=>window.print(),cerrar:id=>$(id).close(),todo:()=>{reviewKey=null;show(2)},
-  quitarTodos:()=>R.querySelectorAll('[data-id="cutRows"] select').forEach(s=>s.value='0')}
+  show,detail,edit,removeSku,reviewGroup,setCap,save,loadOrder,
+  print:()=>window.print(),cerrar:id=>$(id).close(),todo:()=>{reviewKey=null;show(2)},nuevo,elegirArchivo:()=>$('file').click()}
 
 show(0)
 }
