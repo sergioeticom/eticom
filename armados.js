@@ -55,6 +55,7 @@ const CSS = `
 #armSec .arm-fams{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 #armSec .arm-fams .tab small{opacity:.75;font-weight:400}
 #armSec .arm-hojas{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0;font-size:13px}
+#armSec .arm-hojas .arm-sin{font-size:18px;font-weight:800;color:#d62828;text-transform:uppercase;letter-spacing:.03em}
 #armSec .arm-hojas button{min-width:40px;font-size:16px;line-height:1;padding:4px 10px}
 #armSec .armados-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 12px}
 #armSec .armados-resumen h2{margin:0;font-size:18px}
@@ -612,13 +613,13 @@ function hojasDeTiras(arr){
   const por=new Map();arr.forEach((o,i)=>{const r=raiz(i);if(!por.has(r))por.set(r,[]);por.get(r).push(o)})
   const hojas=[],sueltos=[]
   for(const lista of por.values()){if(lista.length>1)hojas.push({lista,titulo:lista.length+' armados con etiquetas intercambiables'});else sueltos.push(lista[0])}
-  if(sueltos.length)hojas.push({lista:sueltos,titulo:sueltos.length+(sueltos.length===1?' armado':' armados')+' sin intercambio posible'})
+  if(sueltos.length)hojas.push({sin:true,lista:sueltos,titulo:sueltos.length+(sueltos.length===1?' armado':' armados')+' sin intercambio posible'})
   return hojas
 }
 function paginaTiras(g,gi,arr){
   if(imprimiendoTodo)return '<div class="arm-tiras">'+arr.map(o=>o.h).join('')+'</div>'
   const hs=hojasDeTiras(arr),total=hs.length,h=Math.min(hojas.get(g.key)||0,total-1);hojas.set(g.key,h)
-  const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span>Hoja <b>'+(h+1)+'</b> de '+total+' · '+hs[h].titulo+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
+  const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span'+(hs[h].sin?' class="arm-sin"':'')+'>Hoja <b>'+(h+1)+'</b> de '+total+' · '+hs[h].titulo+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
   return nav+'<div class="arm-tiras">'+hs[h].lista.map(o=>o.h).join('')+'</div>'
 }
 function pestanasFamilias(clave){
