@@ -436,14 +436,19 @@ function guardarReducciones(cambios){
 }
 function leerDatosExportacion(){
   const filas=[]
-  for(const [key,asign] of manual){const [size,acabado,suaje,material]=JSON.parse(key)
-    for(const [skuId,armado] of Object.entries(asign))filas.push({...dimensiones(size),acabado,suaje,material,skuId:Number(skuId),armado})}
+  for(const [key,st] of manual){const [size,acabado,suaje,material]=JSON.parse(key)
+    st.forEach((s,i)=>s.parts.forEach(([skuId,k])=>filas.push({...dimensiones(size),acabado,suaje,material,armado:i+1,skuId,cavidades:k,piezasPorCavidad:s.t})))}
   return {...structuredClone(datosPedido),armadosManuales:filas}
 }
 function restaurarManual(filas){
   manual.clear()
-  for(const f of filas||[]){const key=claveGrupo({size:medida(f.anchoMm,f.altoMm),finish:f.acabado,die:f.suaje,stock:f.material})
-    if(!manual.has(key))manual.set(key,{});manual.get(key)[f.skuId]=f.armado}
+  const por=new Map()
+  for(const f of filas||[]){if(!f.piezasPorCavidad||!f.cavidades)continue
+    const key=claveGrupo({size:medida(f.anchoMm,f.altoMm),finish:f.acabado,die:f.suaje,stock:f.material})
+    if(!por.has(key))por.set(key,new Map())
+    const g=por.get(key);if(!g.has(f.armado))g.set(f.armado,{t:f.piezasPorCavidad,parts:[]})
+    g.get(f.armado).parts.push([f.skuId,f.cavidades])}
+  for(const [key,g] of por)manual.set(key,[...g.entries()].sort((a,b)=>a[0]-b[0]).map(([,s])=>s))
   conservarManual=manual.size>0
 }
 async function leerArchivoPedido(f){
@@ -599,14 +604,22 @@ return '--paper:#'+hex+';--tinta:#'+ink
 // Para casi no hacer scroll: una pestaña por familia (medida) y las tiras de armados se reparten en hojas con flechas.
 const hojas=new Map()
 let imprimiendoTodo=false
-let pHoja=0,medido=false
-function armadosPorHoja(){return pHoja||Math.max(2,Math.min(6,Math.floor((window.innerHeight-340)/150)))}
+// Una hoja por grupo de armados que sí se pueden intercambiar entre sí (tienen etiquetas idénticas); los que no, van juntos en una hoja.
+function hojasDeTiras(arr){
+  const n=arr.length,pad=[...Array(n).keys()],raiz=i=>pad[i]===i?i:(pad[i]=raiz(pad[i]))
+  const compat=(a,b)=>a.t===b.t&&a.parts.some(([x,k])=>b.parts.some(([y,m])=>k===m&&x.q===y.q))
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(compat(arr[i].plan,arr[j].plan))pad[raiz(j)]=raiz(i)
+  const por=new Map();arr.forEach((o,i)=>{const r=raiz(i);if(!por.has(r))por.set(r,[]);por.get(r).push(o)})
+  const hojas=[],sueltos=[]
+  for(const lista of por.values()){if(lista.length>1)hojas.push({lista,titulo:lista.length+' armados con etiquetas intercambiables'});else sueltos.push(lista[0])}
+  if(sueltos.length)hojas.push({lista:sueltos,titulo:sueltos.length+(sueltos.length===1?' armado':' armados')+' sin intercambio posible'})
+  return hojas
+}
 function paginaTiras(g,gi,arr){
-  if(imprimiendoTodo)return '<div class="arm-tiras">'+arr.join('')+'</div>'
-  const P=armadosPorHoja(),total=Math.max(1,Math.ceil(arr.length/P)),h=Math.min(hojas.get(g.key)||0,total-1)
-  hojas.set(g.key,h)
-  const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span>Hoja <b>'+(h+1)+'</b> de '+total+' · armados '+(h*P+1)+' a '+Math.min(arr.length,(h+1)*P)+' de '+arr.length+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
-  return nav+'<div class="arm-tiras">'+arr.slice(h*P,(h+1)*P).join('')+'</div>'
+  if(imprimiendoTodo)return '<div class="arm-tiras">'+arr.map(o=>o.h).join('')+'</div>'
+  const hs=hojasDeTiras(arr),total=hs.length,h=Math.min(hojas.get(g.key)||0,total-1);hojas.set(g.key,h)
+  const nav=total>1?'<div class="arm-hojas"><button type="button" onclick="ARM.hoja('+gi+',-1)" '+(h?'':'disabled')+' aria-label="Hoja anterior">◄</button><span>Hoja <b>'+(h+1)+'</b> de '+total+' · '+hs[h].titulo+'</span><button type="button" onclick="ARM.hoja('+gi+',1)" '+(h<total-1?'':'disabled')+' aria-label="Hoja siguiente">►</button></div>':''
+  return nav+'<div class="arm-tiras">'+hs[h].lista.map(o=>o.h).join('')+'</div>'
 }
 function pestanasFamilias(clave){
   if(groups.length<2)return ''
@@ -615,9 +628,9 @@ function pestanasFamilias(clave){
 function barraEdicion(g,gi,r){
   const aviso=avisoManual.get(g.key)||''
   avisoManual.delete(g.key)
-  if(!manual.has(g.key))return '<div class="arm-edicion"><button type="button" onclick="ARM.editar('+gi+')">Editar armados</button><span>O arrastra un SKU sobre otro para intercambiarlos (uno por otro).</span>'+(aviso?'<div class="order-excess">'+E(aviso)+'</div>':'')+'</div>'
-  const rojos=r.plans.flatMap(p=>p.parts.filter(([x,k])=>p.t*k-x.q>x.q).map(([x])=>'SKU #'+x.id+' queda con más del 100% extra'))
-  return '<div class="arm-edicion"><button type="button" onclick="ARM.auto('+gi+')">Volver al cálculo automático</button><span>Arrastra un SKU sobre otro para intercambiarlos (uno por otro). Las cavidades y piezas se recalculan solas.</span>'+((aviso?'<div class="order-excess">'+E(aviso)+'</div>':'')+(rojos.length?'<div class="order-excess">'+rojos.map(E).join(' · ')+'</div>':''))+'</div>'
+  const av=aviso?'<div class="order-excess">'+E(aviso)+'</div>':''
+  if(!manual.has(g.key))return av?'<div class="arm-edicion">'+av+'</div>':''
+  return '<div class="arm-edicion"><button type="button" onclick="ARM.auto('+gi+')">Deshacer intercambios</button><span>Hay etiquetas intercambiadas. La producción no cambia.</span>'+av+'</div>'
 }
 function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed,gi,slotId){
   const solo=parts.length===1,pzas=cells.length?t*cavs:0
@@ -691,29 +704,10 @@ let modo=1,modoFirma='',cacheEval=new Map()
 // Armados armados a mano: por medida se guarda en qué armado (número de lugar) va cada SKU. Las cavidades y las piezas por cavidad se calculan solas.
 const manual=new Map(),ultimoPlan=new Map(),avisoManual=new Map()
 let conservarManual=false
-function resolverArmado(items,cavs){
-  if(items.length>cavs)return null
-  const cand=new Set()
-  for(const x of items)for(let k=1;k<=cavs;k++)cand.add(Math.ceil(x.q/k))
-  let mejor=null
-  for(const t of cand){
-    const ks=items.map(x=>Math.ceil(x.q/t)),s=ks.reduce((a,b)=>a+b,0)
-    if(s>cavs)continue
-    const ord=items.map((x,i)=>i).sort((a,b)=>items[b].q-items[a].q)
-    for(let rest=cavs-s,i=0;rest>0;rest--,i=(i+1)%ord.length)ks[ord[i]]++
-    const extra=items.reduce((a,x,i)=>a+t*ks[i]-x.q,0)
-    if(!mejor||extra<mejor.extra||(extra===mejor.extra&&t<mejor.t))mejor={t,ks,extra}
-  }
-  return mejor&&{t:mejor.t,parts:items.map((x,i)=>[x,mejor.ks[i]]),cav:cavs}
-}
-function distribucionManual(g,asign){
-  const porLugar=new Map()
-  for(const x of g.items){const l=asign[x.id]||1;if(!porLugar.has(l))porLugar.set(l,[]);porLugar.get(l).push(x)}
-  const plans=[]
-  for(const l of [...porLugar.keys()].sort((a,b)=>a-b)){
-    const p=resolverArmado(porLugar.get(l),g.n);if(!p)return null
-    plans.push({...p,slot:l,manual:true})
-  }
+function distribucionManual(g,st){
+  const por=new Map(g.items.map(x=>[x.id,x]))
+  const plans=st.map((s,i)=>({t:s.t,cav:s.parts.reduce((a,[,k])=>a+k,0),slot:i+1,manual:true,parts:s.parts.map(([id,k])=>[por.get(id),k])}))
+  if(plans.some(p=>p.parts.some(([x])=>!x)))return null
   return {plans,cost:[0,0,0,0,0,0,0],limited:false}
 }
 function gruposActivos(){return groups.filter(g=>g.n&&![g.size,g.die,g.finish,g.stock].includes(pendingField))}
@@ -868,7 +862,7 @@ let file=g.size.replace(' × ','X')+'-'+ct
 for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRounding+=prod-a.q;plus+=Math.max(0,prod-a.q);if(!t)pending+=a.q;else minus+=Math.max(0,a.q-prod)
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
-tirasArr.push(tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot,edit:manual.has(g.key),skus:r.plans.flatMap((p,i)=>p.parts.map(([x])=>[x.id,x.name,i+1,p.slot]))},index,slot))
+tirasArr.push({plan:{t,parts},h:tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot:ct,edit:false,skus:[]},index,ct)})
 body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
@@ -880,7 +874,7 @@ html+=''+barraEdicion(g,index,r)+paginaTiras(g,index,tirasArr)+'<details class="
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+='<details class="arm-detalle"><summary>Diferencias y verificación'+(diff.length?' · '+diff.length+' con diferencia':' · 0 piezas')+'</summary>'+(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'')+'<h3>Todos los SKU</h3>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
 $('view').innerHTML=panelOpciones(ajuste)+pestanasFamilias(clave)+'<section class="armados-resumen"><h2>'+(clave?E(groups.find(g=>g.key===clave).size)+' mm · ':'')+(no+direct)+(no+direct===1?' armado · ':' armados · ')+F(produced)+' piezas a imprimir</h2>'+(pending?'<p>'+F(pending)+' piezas pendientes de asignar</p>':'')+(reduced?'<p class="alertcut">Producción inferior al pedido en los SKU marcados en rojo. Revisa las diferencias antes de imprimir.</p>':'')+'<button onclick="ARM.show(0)">Volver a medidas</button> <button onclick="ARM.print()">Imprimir / PDF</button></section>'+html
-if(!imprimiendoTodo&&!medido){const c=$('view').querySelector('.arm-tiras'),tr=c&&c.querySelector('.arm-tira');if(c&&tr){const libre=window.innerHeight-(c.getBoundingClientRect().top+window.scrollY)-24,p=Math.max(1,Math.min(8,Math.floor(libre/(tr.offsetHeight+8))));if(p!==pHoja){pHoja=p;medido=true;try{plan()}finally{medido=false}}}}}
+}
 window.addEventListener('beforeprint',()=>R.querySelectorAll('[data-id="view"] details').forEach(d=>d.open=true))
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 
@@ -997,14 +991,9 @@ window.addEventListener('pointerup',e=>{
   else if(!celda&&riel)ARM.intercambiar(a.gi,a.id,Number(riel.dataset.gi),null,Number(riel.dataset.slot))
 })
 window.addEventListener('pointercancel',limpiarArrastre)
-{let tr;window.addEventListener('resize',()=>{clearTimeout(tr);tr=setTimeout(()=>{if(page===2&&R.offsetParent){pHoja=0;show(2)}},250)})}
 window.addEventListener('afterprint',()=>{document.body.classList.remove('arm-imprimiendo');if(imprimiendoTodo){imprimiendoTodo=false;show(2)}})
 window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.stringify(datosPedido);modo=m;manual.clear();show(2)},
   hoja:(gi,d)=>{const k=groups[gi].key;hojas.set(k,Math.max(0,(hojas.get(k)||0)+d));show(2)},
-  editar:gi=>{const g=groups[gi],plans=ultimoPlan.get(g.key)||[],asign={};let l=0
-    for(const p of plans){l++;for(const [x] of p.parts)asign[x.id]=l}
-    for(const x of g.items)if(!asign[x.id])asign[x.id]=++l
-    manual.set(g.key,{...asign});show(2)},
   auto:gi=>{manual.delete(groups[gi].key);show(2)},
   arrastrar:(e,gi,id)=>{e.dataTransfer.setData('text/plain',gi+':'+id)},
   soltarSobre:(e,gi,idB)=>{e.preventDefault();e.stopPropagation();const [a,id]=(e.dataTransfer.getData('text/plain')||'').split(':');if(id)ARM.intercambiar(Number(a),Number(id),gi,idB,null)},
@@ -1014,18 +1003,20 @@ window.ARM={cargarEjemplo,datos:leerDatosExportacion,modo:m=>{modoFirma=JSON.str
   intercambiar:(gi0,idA,gi,idB,lugar)=>{
     const g=groups[gi],g0=groups[gi0]
     if(!g0||!g)return
-    if(g0.key!==g.key){avisoManual.set(g.key,'No se puede: ese SKU es de otra medida, acabado, suaje o material ('+g0.size+' mm · '+g0.finish+'). Solo se intercambian SKU que coinciden en todo.');show(2);return}
-    if(!manual.has(g.key)){const plans=ultimoPlan.get(g.key)||[],asign={};let l=0;for(const p of plans){l++;for(const [x] of p.parts)asign[x.id]=l}for(const x of g.items)if(!asign[x.id])asign[x.id]=++l;manual.set(g.key,asign)}; const act=manual.get(g.key)
-    const probar=b=>{const n={...act};n[idA]=act[b];n[b]=act[idA];const d=distribucionManual(g,n);if(!d)return null
-      return {n,extra:d.plans.reduce((s,p)=>s+p.parts.reduce((u,[x,k])=>u+Math.max(0,p.t*k-x.q),0),0)}}
-    let mejor=null
-    if(idB!=null){if(act[idA]!==act[idB])mejor=probar(idB)}
-    else if(lugar&&act[idA]!==lugar){
-      for(const x of g.items.filter(x=>act[x.id]===lugar)){const r=probar(x.id);if(r&&(!mejor||r.extra<mejor.extra))mejor=r}
-    }
-    if(mejor){manual.set(g.key,mejor.n);dirty=true}
-    else if((idB!=null&&act[idA]!==act[idB])||(idB==null&&lugar&&act[idA]!==lugar))avisoManual.set(g.key,'No se puede intercambiar: las piezas no son proporcionales y no caben en las cavidades de ese armado.')
-    show(2)},
+    if(g0.key!==g.key){avisoManual.set(g.key,'No se puede: ese SKU es de otra medida, acabado, suaje o material ('+g0.size+' mm · '+g0.finish+'). Solo se intercambian etiquetas idénticas.');show(2);return}
+    // Solo se intercambian etiquetas idénticas (mismas piezas pedidas, mismas cavidades y mismas piezas por cavidad): la producción no cambia.
+    const base=manual.get(g.key)||(ultimoPlan.get(g.key)||[]).filter(p=>p.t).map(p=>({t:p.t,parts:p.parts.map(([x,k])=>[x.id,k])}))
+    const item=id=>g.items.find(x=>x.id===id),donde=id=>base.findIndex(s=>s.parts.some(([i])=>i===id))
+    const celda=id=>{const s=base[donde(id)];return {s,k:s.parts.find(([i])=>i===id)[1],q:item(id).q}}
+    if(donde(idA)<0||(idB!=null&&donde(idB)<0))return
+    const a=celda(idA)
+    const igual=b=>b!==idA&&donde(b)!==donde(idA)&&base[donde(b)].t===a.s.t&&celda(b).k===a.k&&celda(b).q===a.q
+    let par=null,intento=false
+    if(idB!=null){intento=donde(idB)!==donde(idA);if(igual(idB))par=idB}
+    else if(lugar&&base[lugar-1]&&lugar-1!==donde(idA)){intento=true;const c=base[lugar-1].parts.map(([i])=>i).find(igual);if(c!==undefined)par=c}
+    if(par==null){if(intento)avisoManual.set(g.key,'No se puede: solo se intercambian etiquetas idénticas (mismas piezas pedidas, mismas cavidades y mismas piezas por cavidad), para no producir más ni menos.');show(2);return}
+    manual.set(g.key,base.map(s=>({t:s.t,parts:s.parts.map(([i,k])=>[i===idA?par:i===par?idA:i,k])})))
+    dirty=true;show(2)},
   show,detail,edit,removeSku,openCuts,applyCuts,reviewGroup,setCap,openOrder,save,loadOrder,
   print:()=>window.print(),cerrar:id=>$(id).close(),todo:()=>{reviewKey=null;show(2)},
   quitarTodos:()=>R.querySelectorAll('[data-id="cutRows"] select').forEach(s=>s.value='0')}

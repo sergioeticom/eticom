@@ -190,3 +190,5 @@ El usuario pidió que se le recordara: producción debe revisar registros cuya f
 - Arrastrar etiquetas: se cambio el arrastre nativo del navegador (fallaba) por arrastre con el puntero (mouse o dedo); probado con arrastre real. Ya no hace falta pulsar 'Editar armados' antes. Si el cambio no cabe en las cavidades, avisa en rojo.
 
 - Hoja 03 sin scroll: una pestaña por medida (familia), los armados se reparten en hojas con flechas ◄ ► (la cantidad por hoja se ajusta a la altura de la pantalla), encabezado compacto en una sola fila y tabla de diferencias plegada. Al imprimir salen todos los armados de todas las medidas.
+
+- Armados: se quito el boton 'Editar armados'. Solo se pueden intercambiar (arrastrando) etiquetas identicas (mismas piezas pedidas, mismas cavidades y mismas piezas por cavidad) dentro de la misma medida/acabado/suaje/material, asi la produccion no cambia. Cada hoja (flechas) junta todos los armados que son intercambiables entre si; los que no, van juntos en una sola hoja (con scroll si hace falta).
