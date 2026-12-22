@@ -26,6 +26,12 @@ const CSS = `
 #armSec .arm-res.ok{color:#117a3d;font-weight:700}
 #armSec .arm-res.no{color:#d62828;font-weight:700}
 #armSec .arm-res.pend{color:#8a6d00;font-weight:700}
+#armSec .arm-revision{border-left:5px solid #c28a00;background:#fff8e1;padding:6px 12px;margin:4px 0;font-size:13px;border-radius:6px}
+#armSec .arm-revision.con-error{border-color:#d62828;background:#fdecec}
+#armSec .arm-revision ul{margin:4px 0 0;padding-left:18px}
+#armSec .arm-revision p{margin:4px 0 0;font-weight:700}
+#armSec .rv-error{color:#b00020}
+#armSec .rv-descartada{color:#555}
 #armSec .arm-propone{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;border-radius:8px;margin:4px 0;font-size:13px}
 #armSec .arm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 4px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 #armSec section{border:1px solid var(--line);border-radius:8px;padding:16px;margin:14px 0;background:var(--surface)}
@@ -291,12 +297,13 @@ return x}
 function labelFields(description,fallbackName='',explicitSide=''){
   const quotes=[...description.matchAll(/["“«]([^"“”«»]+)(?:["”»]|$)/g)]
   const last=quotes.at(-1)
-  const title=(last?.[1]?.trim()||fallbackName).trim()
-  const spec=last?description.slice(0,last.index):description
+  let title=(last?.[1]?.trim()||fallbackName).trim()
+  let spec=last?description.slice(0,last.index):description,reparado=false
+  if(last&&/^CODE\b/i.test(title)){const m=spec.match(/(?:MATE|BRILLANTE|TINTAS?|COUCH[EÉ]|BARNIZ\S*|U\.V\.?)\s+((?:ETQ\.?|ETIQUETA)\s.+)$/);if(m){title=m[1].trim();spec=spec.slice(0,spec.length-m[1].length).trim();reparado=true}}
   const marker=/\b(FRENTE|DORSO|REVERSO|CINTILLO|CONTRA)\b/
   const leading=title.match(/^(?:ETQ\.?\s+)?(FRENTE|DORSO|REVERSO|CINTILLO|CONTRA)\b\s*[-–—:]?\s*/)
   const side=leading?.[1]||title.match(marker)?.[1]||explicitSide.match(marker)?.[1]||spec.replace(/["“«][^"”»]*["”»]/g,' ').match(marker)?.[1]||pendingField
-  return {spec,title,name:leading?title.slice(leading[0].length)||title:title,side:side==='CONTRA'?'DORSO':side}
+  return {spec,title,reparado,name:leading?title.slice(leading[0].length)||title:title,side:side==='CONTRA'?'DORSO':side}
 }
 // Importación de archivos Word DOCX sin librerías
 async function xmlText(buf){
@@ -314,10 +321,10 @@ return await new Response(new Blob([data]).stream().pipeThrough(new Decompressio
 j+=46+len+u(j+30)+u(j+32)}
 throw Error('No se encontró la tabla del Word')}
 const pendingField='POR REVISAR'
-function wordRows(table){
+function wordRows(table,revision){
   const aliases={q:['CANTIDAD','CANT','MILLARES','MILLAR','PIEZAS','PZAS'],unit:['PRESENTACION','UNIDAD','UNIDADES','U M','UM'],description:['DESCRIPCION','DESCRIPCION DEL PRODUCTO','CONCEPTO'],code:['CONSECUTIVO','SKU','CODIGO','CLAVE'],name:['PRODUCTO','NOMBRE','ARTICULO'],size:['MEDIDA','MEDIDAS','DIMENSIONES','MEDIDA MM'],finish:['ACABADO','ACABADOS'],die:['SUAJE','FORMA'],stock:['MATERIAL','SUSTRATO'],side:['FRENTE DORSO','CARA']}
   const label=value=>norm(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim()
-  let columns=null,quantityHeader='',result=[]
+  let columns=null,quantityHeader='',result=[],cont=0
   for(const row of table){
     const keys=row.map(label)
     const index=Object.fromEntries(Object.entries(aliases).map(([k,names])=>[k,keys.findIndex(h=>names.includes(h))]))
@@ -328,22 +335,45 @@ function wordRows(table){
     const get=k=>norm(row[columns[k]]||'')
     const d=get('description'), qty=get('q'), code=get('code')
     if(!qty&&!d&&!code&&!get('name'))continue
-    const unit=get('unit')||qty.replace(/[\d.,\s]/g,'')||quantityHeader
-    if(!/^(CANTIDAD|CANT|MILLAR(?:ES)?|MLS?|PZAS?\.?|PIEZAS?)$/.test(unit))throw Error('Revisa la unidad «'+unit+'» de la partida '+(result.length+1))
-    let number=qty.replace(/\s*(MILLARES?|MILLAR|MLS?|PZAS?\.?|PIEZAS?)$/,'').trim()
-    const pieces=/^(PZA|PIEZA)/.test(unit)
-    if(pieces&&/^\d{1,3}(,\d{3})+$/.test(number))number=number.replaceAll(',','')
-    const q=Number(number.replace(',','.'))*(pieces?1:1000)
-    if(!Number.isSafeInteger(q)||q<=0)throw Error('Revisa la cantidad y unidad de la partida '+(result.length+1)+' («'+qty+'»). La cantidad debe equivaler a piezas enteras.')
+    const n=++cont,sinAcento=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    const texto=(d||get('name')||code||row.join(' | ')).replace(/\s+/g,' ').slice(0,90)
+    const rev=(estado,motivo)=>revision.push({partida:n,estado,motivo,texto})
+    // Solo entran etiquetas. Lo demás (suajes, envíos, grabados, bolsas, cajas, rollos de empaque…) se descarta; lo que no se entiende se marca como error.
+    const D=sinAcento(norm(d||get('name')||''))
+    const noEtiqueta=D.match(/^(SUAJES?|ENVIOS?|FLETES?|HOT STAMPING|GRABADOS?|PLACAS?|CLICHES?|BOLSAS?|CAJAS?|ROLLOS?|BOBINAS?|EMPAQUES?|HERRAMENTALES?|DISENOS?|MAQUILA)\b/)
+    if(noEtiqueta){rev('descartada','No es etiqueta ('+noEtiqueta[1].toLowerCase()+'): no entra a armados.');continue}
+    if(!/\b(ETIQUETAS?|ETQ\.?)(?=\s|$)/.test(D)){rev('error','No dice que sea etiqueta: no pude interpretarla y no se arma.');continue}
+    const unitOriginal=get('unit')||qty.replace(/[\d.,\s]/g,'')||quantityHeader,unit=sinAcento(unitOriginal)
+    const juego=/JUEGOS?/.test(unit),piezas=/^(PZA|PZAS|PIEZA|PIEZAS)\.?$/.test(unit)
+    const mult=juego?(/MILLAR|^MLS?\b/.test(unit)?1000:1):piezas?1:(/^(CANTIDAD|CANT|MILLAR(?:ES)?|MLS?)$/.test(unit)?1000:0)
+    if(!mult){rev('error','No sé convertir la unidad «'+unitOriginal+'» a piezas (faltan datos, por ejemplo cuántas piezas trae cada rollo): no se arma.');continue}
+    let number=qty.replace(/\s*(MILLARES?|MILLAR|MLS?|PZAS?\.?|PIEZAS?|JUEGOS?)$/,'').trim()
+    if(mult===1&&/^\d{1,3}(,\d{3})+$/.test(number))number=number.replaceAll(',','')
+    const q=Number(number.replace(',','.'))*mult
+    if(!Number.isSafeInteger(q)||q<=0){rev('error','La cantidad «'+qty+'» no equivale a piezas enteras: no se arma.');continue}
+    let run='',spec,name,side
+    if(juego){
+      // Millares de juegos: cada cavidad corre un juego completo (frente y dorso alternados). Solo se calcula el secuencial.
+      if(/SECUENCIAL/.test(D))run='JUEGO SECUENCIAL'
+      else if(/\b(JUNTOS?|JUNTAS?|PARALELO)\b/.test(D)){rev('error','Juego con frente y dorso «juntos» (cada uno en su cavidad): todavía no se calcula, no se arma.');continue}
+      else{rev('error','No dice si el juego corre secuencial o junto: no se arma.');continue}
+      const titulos=[...d.matchAll(/["“«]([^"“”«»]+)["”»]/g)].map(m=>m[1].trim()).filter(s=>s&&!/^CODE\b/i.test(s))
+      const qi=d.search(/["“«]/)
+      spec=qi>=0?d.slice(0,qi):d
+      name=(titulos[0]||get('name')||'').replace(/\s+(FET|FTE|FRENTE)\s*$/,'')
+      side='FRENTE Y DORSO'
+      if(titulos.length<2||titulos[0]===titulos[1])rev('aviso','Frente y dorso traen el mismo nombre (el dorso no tiene el suyo): revisa el pedido.')
+    }else{
+      const lf=labelFields(d,get('name'),get('side'));spec=lf.spec;name=lf.name;side=lf.side
+      if(lf.reparado)rev('aviso','Faltaba una comilla en el nombre; lo leí como «'+lf.title+'».')
+    }
     const measure=(get('size')||d).match(/(\d+(?:[.,]\d+)?\s*[X×]\s*\d+(?:[.,]\d+)?)\s*(MM\b|CM\b)?/)
-    const {spec,name,side}=labelFields(d,get('name'),get('side'))
     const material=spec.match(/\bIMPRES[AO]\s+EN\s+([^+]+?)\s*\+/)?.[1]||spec.match(/\bEN\s+(.+?)\s+(?:IMPRES[AO]\s+)?A\s+\d+\s+TINTAS?\b/)?.[1]||spec.match(/\b(COUCH[ÉE]|BOPP(?: BLANCO| TRANSPARENTE)?|POLIPROPILENO|POLIESTER|PAPEL KRAFT)\b/u)?.[1]
     const size=measure&&(measure[2]==='MM'||(get('size')&&!measure[2]))?measure[1]:pendingField
     const finishParts=spec.split('+').slice(1).map(v=>v.trim()).filter(v=>v&&!/^\d+\s*TINTAS?$/.test(v))
     const technicalText=d.replace(/["“][^"”]*["”]/g,' ')
     const embeddedCode=d.match(/\bCONSECUTIVO\s*:\s*([\w-]+(?:\s+\d+)?)\b/)?.[1]
-    result.push({q,code:code||embeddedCode||'',size,stock:get('stock')||material||pendingField,die:get('die')||spec.match(/\b(RECTANGULAR|IRREGULAR|CIRCULAR|OVALADO|CUADRADO)\b/)?.[1]||pendingField,finish:get('finish')||finishParts.join(' + ').replace(/[. ]+$/,'').replace(/U\.V\.?/g,'UV')||describedFinish(technicalText)||pendingField,side,name:name||d||code||pendingField,source:row.join(' | ')})
-  }
+    result.push({q,run,code:code||embeddedCode||'',size,stock:get('stock')||material||pendingField,die:get('die')||spec.match(/\b(RECTANGULAR|IRREGULAR|CIRCULAR|OVALADO|CUADRADO)\b/)?.[1]||pendingField,finish:get('finish')||finishParts.join(' + ').replace(/[. ]+$/,'').replace(/U\.V\.?/g,'UV')||describedFinish(technicalText)||pendingField,side,name:name||d||code||pendingField,source:row.join(' | '),partida:n})  }
   return result
 }
 function orderClient(lines){
@@ -385,13 +415,15 @@ function orderClient(lines){
   return ''
 }
 function readXML(str){
-let doc=new DOMParser().parseFromString(str,'application/xml'),all=(o,n)=>Array.from(o.getElementsByTagNameNS('*',n)),txt=o=>all(o,'t').map(x=>x.textContent).join('')
-let rows=all(doc,'tbl').flatMap(tbl=>wordRows(Array.from(tbl.children).filter(r=>r.localName==='tr').map(r=>Array.from(r.children).filter(c=>c.localName==='tc').map(c=>all(c,'p').map(txt).join(' ').trim())))),ps=all(doc,'p').flatMap(p=>Array.from(p.getElementsByTagName('*')).map(n=>n.localName==='t'?n.textContent:['br','cr'].includes(n.localName)?'\n':'').join('').split(/\r?\n/)).map(s=>s.trim()).filter(Boolean),idx=ps.findIndex(s=>/NO\.?\s*PEDIDO/i.test(s))
-return {rows,folio:idx<0?'':ps[idx].match(/\d+/)?.[0]||'',client:orderClient(ps),caps:{}}}
+const revision=[];let doc=new DOMParser().parseFromString(str,'application/xml'),all=(o,n)=>Array.from(o.getElementsByTagNameNS('*',n)),txt=o=>all(o,'t').map(x=>x.textContent).join('')
+let rows=all(doc,'tbl').flatMap(tbl=>wordRows(Array.from(tbl.children).filter(r=>r.localName==='tr').map(r=>Array.from(r.children).filter(c=>c.localName==='tc').map(c=>all(c,'p').map(txt).join(' ').trim())),revision)),ps=all(doc,'p').flatMap(p=>Array.from(p.getElementsByTagName('*')).map(n=>n.localName==='t'?n.textContent:['br','cr'].includes(n.localName)?'\n':'').join('').split(/\r?\n/)).map(s=>s.trim()).filter(Boolean),idx=ps.findIndex(s=>/NO\.?\s*PEDIDO/i.test(s))
+{const vistos=new Set();for(const x of rows){const c=norm(x.code||'');if(!c)continue;if(vistos.has(c))revision.push({partida:x.partida,estado:'aviso',motivo:'El consecutivo «'+c+'» está repetido en dos partidas.',texto:String(x.name||'').slice(0,90)});vistos.add(c)}}
+revision.sort((a,b)=>(a.partida||999)-(b.partida||999))
+return {rows,revision,folio:idx<0?'':ps[idx].match(/\d+/)?.[0]||'',client:orderClient(ps),caps:{}}}
 // Validación de las partidas antes de guardarlas.
-function validate(a){if(!a.length)throw Error('No hay partidas para importar');let seen=new Set();a.forEach((x,i)=>{clean(x);x.id=i+1;if(x.code && seen.has(x.code))throw Error('Consecutivo duplicado '+x.code);seen.add(x.code)})}
+function validate(a){let seen=new Set();a.forEach((x,i)=>{clean(x);x.id=i+1;seen.add(x.code)})}
 // Almacenamiento en memoria. Sustituir estas funciones por llamadas a la API.
-function emptyOrder(){return {client:'',folio:'',rows:[],caps:{},dies:{}}}
+function emptyOrder(){return {client:'',folio:'',rows:[],caps:{},dies:{},revision:[]}}
 function dimensiones(size){
   if(size===pendingField)return {anchoMm:null,altoMm:null}
   const [anchoMm,altoMm]=size.split(' × ').map(v=>Number(v.replace(',','.')))
@@ -400,36 +432,36 @@ function dimensiones(size){
 function medida(ancho,alto){
   return ancho==null||alto==null?pendingField:ancho+' × '+alto
 }
-function claveGrupo(x){return JSON.stringify([x.size,x.finish,x.die,x.stock])}
+function claveGrupo(x){const k=[x.size,x.finish,x.die,x.stock];if(x.run)k.push(x.run);return JSON.stringify(k)}
 function normalizarPedido(o){
   const skus=o.rows.map(x=>({
     id:x.id, consecutivo:x.code, piezas:x.q, producto:x.name,
     cara:x.side===pendingField?null:x.side, ...dimensiones(x.size),
     acabado:x.finish, suaje:x.die, material:x.stock,
-    reduccionPermitida:permission(x), descripcionOriginal:x.source||''
+    reduccionPermitida:permission(x), tipoCorrida:x.run||null, descripcionOriginal:x.source||''
   }))
   const claves=[...new Set([...Object.keys(o.caps||{}),...Object.keys(o.dies||{})])]
   const configuraciones=claves.map(key=>{
-    const [size,acabado,suaje,material]=JSON.parse(key)
+    const [size,acabado,suaje,material,run]=JSON.parse(key)
     const die=(o.dies||{})[key]
-    return {...dimensiones(size),acabado,suaje,material,cavidades:Number((o.caps||{})[key])||0,suajeLista:die?die.lista:null,suajeNumero:die?String(die.numero):null}
+    return {...dimensiones(size),acabado,suaje,material,tipoCorrida:run||null,cavidades:Number((o.caps||{})[key])||0,suajeLista:die?die.lista:null,suajeNumero:die?String(die.numero):null}
   })
-  return {versionEsquema:1,pedido:{cliente:o.client,folio:o.folio},skus,configuraciones,limiteAjuste:[0,1,2].includes(o.limit)?o.limit:1}
+  return {versionEsquema:1,pedido:{cliente:o.client,folio:o.folio},skus,configuraciones,limiteAjuste:[0,1,2].includes(o.limit)?o.limit:1,revision:o.revision||[]}
 }
 function desnormalizarPedido(data){
   if(data.versionEsquema!==1||!data.pedido||!Array.isArray(data.skus)||!Array.isArray(data.configuraciones))throw Error('Formato de pedido incompatible.')
   const rows=data.skus.map(x=>({
     id:x.id,code:x.consecutivo||'',q:x.piezas,name:x.producto,side:x.cara||pendingField,
     size:medida(x.anchoMm,x.altoMm),finish:x.acabado,die:x.suaje,stock:x.material,
-    cut:x.reduccionPermitida||0,source:x.descripcionOriginal||''
+    cut:x.reduccionPermitida||0,run:x.tipoCorrida||'',source:x.descripcionOriginal||''
   }))
   const caps=Object.fromEntries(data.configuraciones.map(x=>[
-    claveGrupo({size:medida(x.anchoMm,x.altoMm),finish:x.acabado,die:x.suaje,stock:x.material}),x.cavidades
+    claveGrupo({size:medida(x.anchoMm,x.altoMm),finish:x.acabado,die:x.suaje,stock:x.material,run:x.tipoCorrida||''}),x.cavidades
   ]))
   const dies=Object.fromEntries(data.configuraciones.filter(x=>x.suajeLista&&x.suajeNumero).map(x=>[
-    claveGrupo({size:medida(x.anchoMm,x.altoMm),finish:x.acabado,die:x.suaje,stock:x.material}),{lista:x.suajeLista,numero:String(x.suajeNumero)}
+    claveGrupo({size:medida(x.anchoMm,x.altoMm),finish:x.acabado,die:x.suaje,stock:x.material,run:x.tipoCorrida||''}),{lista:x.suajeLista,numero:String(x.suajeNumero)}
   ]))
-  return {client:String(data.pedido.cliente||''),folio:String(data.pedido.folio||''),rows,caps,dies,limit:data.limiteAjuste,manualRows:data.armadosManuales||[]}
+  return {client:String(data.pedido.cliente||''),folio:String(data.pedido.folio||''),rows,caps,dies,limit:data.limiteAjuste,manualRows:data.armadosManuales||[],revision:data.revision||[]}
 }
 let datosPedido=normalizarPedido(emptyOrder())
 function leerPedido(){return desnormalizarPedido(datosPedido)}
@@ -452,15 +484,15 @@ function guardarReducciones(cambios){
 }
 function leerDatosExportacion(){
   const filas=[]
-  for(const [key,st] of manual){const [size,acabado,suaje,material]=JSON.parse(key)
-    st.forEach((s,i)=>s.parts.forEach(([skuId,k])=>filas.push({...dimensiones(size),acabado,suaje,material,armado:i+1,skuId,cavidades:k,piezasPorCavidad:s.t})))}
+  for(const [key,st] of manual){const [size,acabado,suaje,material,run]=JSON.parse(key)
+    st.forEach((s,i)=>s.parts.forEach(([skuId,k])=>filas.push({...dimensiones(size),acabado,suaje,material,tipoCorrida:run||null,armado:i+1,skuId,cavidades:k,piezasPorCavidad:s.t})))}
   return {...structuredClone(datosPedido),armadosManuales:filas}
 }
 function restaurarManual(filas){
   manual.clear()
   const por=new Map()
   for(const f of filas||[]){if(!f.piezasPorCavidad||!f.cavidades)continue
-    const key=claveGrupo({size:medida(f.anchoMm,f.altoMm),finish:f.acabado,die:f.suaje,stock:f.material})
+    const key=claveGrupo({size:medida(f.anchoMm,f.altoMm),finish:f.acabado,die:f.suaje,stock:f.material,run:f.tipoCorrida||''})
     if(!por.has(key))por.set(key,new Map())
     const g=por.get(key);if(!g.has(f.armado))g.set(f.armado,{t:f.piezasPorCavidad,parts:[]})
     g.get(f.armado).parts.push([f.skuId,f.cavidades])}
@@ -487,7 +519,7 @@ function clearOrder(){
   show(0)
 }
 function nuevo(){if(dirty&&!confirm('Hay cambios sin guardar. ¿Empezar un pedido nuevo?'))return;clearOrder()}
-function replaceOrder(o){validate(o.rows);if(dirty&&!confirm('¿Reemplazar el pedido actual y descartar cambios sin guardar?'))return;guardarRegistroPedido(o);restaurarManual(o.manualRows);dirty=false;limit=[0,1,2].includes(o.limit)?o.limit:1;reviewKey=null;show(0)}
+function replaceOrder(o){validate(o.rows);if(!o.rows.length&&!(o.revision&&o.revision.length))throw Error('No hay partidas para importar');o.revision=o.revision||[];if(dirty&&!confirm('¿Reemplazar el pedido actual y descartar cambios sin guardar?'))return;guardarRegistroPedido(o);restaurarManual(o.manualRows);dirty=false;limit=[0,1,2].includes(o.limit)?o.limit:1;reviewKey=null;show(0)}
 async function loadOrder(){try{
 const f=$('file').files[0]
 if(!f)throw Error('Selecciona un archivo de pedido.')
@@ -580,12 +612,20 @@ groups=[...m.values()].sort((a,b)=>a.size.localeCompare(b.size,'es',{numeric:tru
 for(let g of groups){if(g.items.length===1)g.items[0].cut=0;let n=Number(o.caps[g.key]);g.n=Number.isInteger(n)&&n>0&&n<=32?n:0}}
 function setCap(i,v){let n=Number(v);if(v&&(!Number.isInteger(n)||n<1||n>32)){alert('Usa entre 1 y 32 cavidades enteras.');show(2);return}
 guardarCavidades(groups[i].key,n);dirty=true;show(2)}
-function summary(){const o=leerPedido(),r=o.rows;$('head').innerHTML=r.length?'<small>PEDIDO · '+E(o.folio)+' · '+F(sum(r))+' etiquetas · '+r.length+' SKU · <a href="#" onclick="ARM.show(1);return false">ver / editar SKU</a></small><h1>'+E(o.client||'Pedido en blanco')+'</h1>':''}
+function summary(){const o=leerPedido(),r=o.rows;$('head').innerHTML=(r.length||(o.revision||[]).length)?'<small>PEDIDO · '+E(o.folio)+' · '+F(sum(r.filter(x=>!x.run)))+' etiquetas'+(r.some(x=>x.run)?' + '+F(sum(r.filter(x=>x.run)))+' juegos (frente y dorso)':'')+' · '+r.length+' SKU · <a href="#" onclick="ARM.show(1);return false">ver / editar SKU</a></small><h1>'+E(o.client||'Pedido en blanco')+'</h1>':''}
+function panelRevision(){
+  const o=leerPedido(),rv=o.revision||[];if(!rv.length)return ''
+  const c=e=>rv.filter(x=>x.estado===e).length,hayError=c('error')>0
+  const ico={descartada:'⊘ Descartada',error:'✖ No se pudo interpretar',aviso:'⚠ Aviso'}
+  const resumen=o.rows.length+' entran a armados · '+c('descartada')+' descartadas · '+c('error')+' con error · '+c('aviso')+' avisos'
+  const lineas=rv.map(x=>'<li class="rv-'+x.estado+'"><b>'+(x.partida?'Partida '+x.partida+' · ':'')+ico[x.estado]+'</b> — '+E(x.motivo)+(x.texto?' <small>«'+E(x.texto)+'»</small>':'')+'</li>').join('')
+  return '<section class="arm-revision'+(hayError?' con-error':'')+'"><b>Revisión del pedido:</b> '+resumen+'<ul>'+lineas+'</ul>'+(hayError?'<p>No se inventó ningún dato. Corrige esas partidas en el pedido y vuélvelo a cargar.</p>':'')+'</section>'
+}
 function vacio(){return '<div class="arm-carga"><b>Carga el pedido</b><span>Arrastra aquí el Word del pedido (.docx) o un pedido guardado (.json)</span><div class="row"><button type="button" class="go" onclick="ARM.elegirArchivo()">Elegir archivo</button><button type="button" onclick="ARM.edit(0)">Capturar a mano</button></div></div>'}
 function show(p){
 if(p===1)return detail(-1)
 page=2;R.classList.add('arm-hoja3');regroup();if(reviewKey&&!groups.some(g=>g.key===reviewKey))reviewKey=null;summary()
-if(!leerPedido().rows.length){$('view').innerHTML=vacio();return}
+if(!leerPedido().rows.length){$('view').innerHTML=panelRevision()||vacio();return}
 plan()}
 function detail(i){
 page=1;R.querySelectorAll('[data-nav] button').forEach((b,j)=>b.setAttribute('aria-selected',String(j===1)))
@@ -643,9 +683,9 @@ function tiraArmado(id,file,parts,cells,t,g,cavs,colorSku,ed,gi,slotId){
   const celdas=cells.map((a,j)=>{
     const k=parts.find(([s])=>s.id===a.id)[1],d=t*k-a.q
     const mover=ed&&ed.edit?'<select class="mv" aria-label="Cambiar con otro SKU" onchange="ARM.cambiar('+ed.gi+','+a.id+',this.value)"><option value="">Cambiar con…</option>'+ed.skus.filter(s=>s[3]!==ed.slot).map(s=>'<option value="'+s[0]+'">Armado '+s[2]+' · '+E(s[1])+'</option>').join('')+'</select>':''
-    return '<div class="arm-cel" '+(ed?'data-gi="'+ed.gi+'" data-id="'+a.id+'" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+' pzas</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
+    return '<div class="arm-cel" '+(ed?'data-gi="'+ed.gi+'" data-id="'+a.id+'" ':'')+'style="'+colorSku(a.id)+'" title="'+E(productDescription(a))+'"><span class="cav">C'+(j+1)+'</span><span class="sku">#'+a.id+'</span><b>'+E(a.name)+'</b><span class="pz">'+F(t)+(g.run?' juegos':' pzas')+'</span>'+(d>0?'<span class="ext">+'+F(d)+' extra</span>':d<0?'<span class="ext menos">'+F(d)+'</span>':'')+mover+'</div>'
   }).join('')
-  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+' pzas c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
+  return '<section class="arm-tira"><header><span class="num">ARMADO '+id+'</span>'+(solo?'<span class="chip">Individual</span>':'')+'<span class="arch">'+E(file)+'</span><span class="met">'+printedMeters(g.size,t,g.run)+' por cavidad</span><span class="tot">'+cavs+' cav. · '+F(t)+(g.run?' juegos':' pzas')+' c/u · '+F(pzas)+' total</span></header><div class="arm-rail" data-gi="'+gi+'" data-slot="'+(slotId||0)+'"><div class="arm-eje"><i>◄</i><b>EJE</b><i>►</i></div><div class="arm-cuerpo"><div class="arm-des"><i>▲</i><b>DESARROLLO</b></div><div class="arm-cels">'+celdas+'</div></div></div></section>'
 }
 function reviewGroup(i){
   reviewKey=groups[i].key
@@ -672,9 +712,9 @@ function productDescription(sku){
   if(!sku.side||sku.side===pendingField||sku.name.split(/[^A-Z0-9]+/).includes(sku.side))return sku.name
   return sku.side+' - '+sku.name
 }
-function printedMeters(size,piecesPerCavity){
+function printedMeters(size,piecesPerCavity,run){
   const lengthMm=Number(size.split(' × ')[1].replace(',','.'))
-  return F((lengthMm+3)*piecesPerCavity/1000)+' m'
+  return F((lengthMm+3)*piecesPerCavity*(run?2:1)/1000)+' m'
 }
 // Selección de armados y cálculo de excedentes
 function groupDistribution(g,n){
@@ -737,10 +777,10 @@ function evaluarGrupo(g,n,solos){
   let res
   if(g.items.length===1){
     const x=g.items[0],t=Math.ceil(x.q/n),d=t*n-x.q
-    res={plans:[{t,parts:[[x,n]]}],extra:d<=x.q?d:0,metros:(alto+3)*t/1000,armados:1,pendiente:d>x.q}
+    res={plans:[{t,parts:[[x,n]]}],extra:d<=x.q?d:0,metros:(alto+3)*t*(g.run?2:1)/1000,armados:1,pendiente:d>x.q}
   }else{
     const r=distribucionGrupo(g,n,solos);let extra=0,metros=0,armados=0
-    for(const {t,parts} of r.plans){if(!t)continue;armados++;metros+=(alto+3)*t/1000;for(const [x,c] of parts)extra+=Math.max(0,t*c-x.q)}
+    for(const {t,parts} of r.plans){if(!t)continue;armados++;metros+=(alto+3)*t*(g.run?2:1)/1000;for(const [x,c] of parts)extra+=Math.max(0,t*c-x.q)}
     res={plans:r.plans,extra,metros,armados,pendiente:r.plans.some(p=>!p.t)}
   }
   cacheEval.set(k,res);return res
@@ -818,7 +858,7 @@ function tablaMedidas(aj,clave){
       const nota=aj.modo===2&&f.n<f.g.n?' · '+f.g.n+'→'+f.n+' cav.':aj.modo===3&&f.g.items.some(x=>aj.solos.has(x.id))?' · SKU solos: '+f.g.items.filter(x=>aj.solos.has(x.id)).map(x=>'#'+x.id).join(', '):''
       res='<span class="arm-res '+(f.ok?'ok':'no')+'">'+(f.ok?'✔ ':'✖ ')+pct(f.fin.extra,f.tot)+' extra</span> <small>'+f.fin.armados+(f.fin.armados===1?' armado · ':' armados · ')+F(Math.round(f.fin.metros))+' m'+nota+'</small>'
     }else res=''
-    return '<tr class="'+(g.key===clave?'sel':'')+'"><td><button type="button" class="arm-fila-btn" onclick="ARM.reviewGroup('+i+')"><b>'+E(g.size)+' mm</b> · '+E(g.finish)+'<small>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+'</small></button></td><td>'+g.items.length+'</td><td>'+F(sum(g.items)/1000)+'</td><td>'+celdaSuaje(g,i)+'</td><td><input aria-label="Cavidades al eje, medida '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)"></td><td>'+res+'</td></tr>'
+    return '<tr class="'+(g.key===clave?'sel':'')+'"><td><button type="button" class="arm-fila-btn" onclick="ARM.reviewGroup('+i+')"><b>'+E(g.size)+' mm</b> · '+E(g.finish)+'<small>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+(g.run?' · '+E(g.run)+' (cada juego = frente + dorso)':'')+'</small></button></td><td>'+g.items.length+'</td><td>'+F(sum(g.items)/1000)+'</td><td>'+celdaSuaje(g,i)+'</td><td><input aria-label="Cavidades al eje, medida '+(i+1)+'" type="number" min="1" max="32" placeholder="—" value="'+(g.n||'')+'" onchange="ARM.setCap('+i+',this.value)"></td><td>'+res+'</td></tr>'
   }
   return '<section class="arm-medidas"><table><thead><tr><th>Medida · acabado</th><th>SKU</th><th>Millares</th><th>No. de suaje</th><th>Cav. al eje</th><th>Resultado (máx. 10% extra)</th></tr></thead><tbody>'+groups.map(fila).join('')+'</tbody></table></section>'
 }
@@ -848,14 +888,14 @@ if(n && ![g.size,g.die,g.finish,g.stock].includes(pendingField)){
 }
 if(clave && g.key!==clave)continue
 const tituloImpreso=E(g.size)+' mm · '+n+(n===1?' cavidad':' cavidades')+' al eje'
-html+='<section class="'+(n?'medida-configurada':'')+'"><h2>'+[g.size+' mm',g.finish,g.die].map(E).join(' · ')+'</h2><p>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+' · '+g.items.length+' SKU · '+F(sum(g.items))+' etiquetas</p>'+(n?'<h2 class="titulo-individual">'+tituloImpreso+'</h2>':'')
+html+='<section class="'+(n?'medida-configurada':'')+'"><h2>'+[g.size+' mm',g.finish,g.die,g.run].filter(Boolean).map(E).join(' · ')+'</h2><p>'+E(g.stock==='COUCHÉ'?'Couché':g.stock)+' · '+g.items.length+' SKU · '+F(sum(g.items))+' etiquetas</p>'+(n?'<h2 class="titulo-individual">'+tituloImpreso+'</h2>':'')
 if([g.size,g.die,g.finish,g.stock].includes(pendingField)){pending+=sum(g.items);html+='<div class="warn">Completa los datos por revisar en «ver / editar SKU» para calcular esta medida.</div></section>';continue}
 if(!n){pending+=sum(g.items);html+='<div class="warn">Escribe el número de suaje (o las cavidades al eje) en la fila de esta medida para calcularla.</div></section>';continue}
 if(g.items.length===1){
 let x=g.items[0],each=Math.ceil(x.q/n),total=each*n,delta=total-x.q
 if(delta>x.q){pending+=x.q;html+='<p class="warn">SKU '+x.id+' pendiente. Con estas cavidades, el mínimo supera el 100 % extra permitido.</p></section>';continue}
 direct++;rounding+=delta;produced+=total
-html+='<h2 class="detalle-individual">Armado individual · SKU '+skuLabel(x.id,delta)+' · '+E(x.code||'—')+'</h2><p>'+E(productDescription(x))+'</p><p class="ok">Repetir el mismo arte en '+n+' '+(n===1?'cavidad':'cavidades')+' · <b>'+F(each)+' piezas por cavidad</b></p>'+table(['Descripción','Metros impresos lineales por cavidad','Pedido','Al eje','Pzas. / cavidad','Impresión total','Redondeo','A entregar'],[[E(x.name),printedMeters(g.size,each),F(x.q),n,F(each),F(total),difference(delta),F(x.q)]])+'<p>'+F(x.q)+' ÷ '+n+' = '+F(x.q/n)+(delta?' (redondeo hacia arriba)':'')+'. '+(delta?'Separar '+F(delta)+(delta===1?' etiqueta adicional':' etiquetas adicionales')+' para entregar el pedido exacto.':'La cantidad del armado coincide con el pedido.')+'</p></section>'
+html+='<h2 class="detalle-individual">Armado individual · SKU '+skuLabel(x.id,delta)+' · '+E(x.code||'—')+'</h2><p>'+E(productDescription(x))+'</p><p class="ok">Repetir el mismo arte en '+n+' '+(n===1?'cavidad':'cavidades')+' · <b>'+F(each)+' piezas por cavidad</b></p>'+table(['Descripción','Metros impresos lineales por cavidad','Pedido','Al eje','Pzas. / cavidad','Impresión total','Redondeo','A entregar'],[[E(x.name),printedMeters(g.size,each,g.run),F(x.q),n,F(each),F(total),difference(delta),F(x.q)]])+'<p>'+F(x.q)+' ÷ '+n+' = '+F(x.q/n)+(delta?' (redondeo hacia arriba)':'')+'. '+(delta?'Separar '+F(delta)+(delta===1?' etiqueta adicional':' etiquetas adicionales')+' para entregar el pedido exacto.':'La cantidad del armado coincide con el pedido.')+'</p></section>'
 continue
 }
 const r=distribution;ultimoPlan.set(g.key,r.plans)
@@ -884,7 +924,7 @@ for(let [a,k] of parts){let prod=t*k;qty+=prod;if(parts.length===1&&t)groupRound
 cells.push(...Array(k).fill(a));audit.push([a.id,E(a.code||'—'),E(a.name),t?E(file):id,k,F(a.q),F(prod),t?difference(prod-a.q):'Pendiente'])}
 if(!t)continue
 tirasArr.push({plan:{t,parts},h:tiraArmado(id,file,parts,cells,t,g,cav||n,colorSku,{gi:index,slot:ct,edit:false,skus:[]},index,ct)})
-body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
+body+='<tbody class="block" style="'+colorFor(id)+'">'+cells.map((a,j)=>'<tr><td>'+skuLabel(a.id,t*parts.find(([sku])=>sku.id===a.id)[1]-a.q)+'</td><td>'+(j+1)+'</td>'+'<td>'+E(a.code||'—')+'</td>'+(j?'':'<td class="file" rowspan="'+(cav||n)+'"><span class="tag">ARMADO '+id+(parts.length===1?' · INDIVIDUAL':'')+'</span>'+E(file)+'</td>')+'<td>'+E(productDescription(a))+'</td><td>'+printedMeters(g.size,t,g.run)+'</td><td><b>'+F(t)+'</b></td></tr>').join('')+'</tbody>'}
 produced+=qty;over+=plus-groupRounding;rounding+=groupRounding;reduced+=minus
 if(g.items.some(permission))html+='<p>Reducciones permitidas por SKU · '+g.items.filter(permission).map(x=>'#'+x.id+' hasta '+difference(-permission(x))).join(' · ')+'</p>' 
 html+='<p class="ok">'+ct+(ct===1?' armado · ':' armados · ')+F(qty)+' piezas · '+difference(plus)+' adicionales · '+difference(-minus)+' en reducciones</p>'
@@ -894,7 +934,7 @@ if(r.limited)html+='<p class="warn">Búsqueda parcial. Se muestra la mejor distr
 html+=''+barraEdicion(g,index,r)+paginaTiras(g,index,tirasArr)+'<details class="arm-detalle"><summary>Ver detalle (tabla)</summary><article><table class="layouts"><thead><tr><th># SKU</th><th>Cavidad al eje</th>'+'<th>Consecutivo</th><th>Nombre del archivo</th><th>Descripción</th><th style="white-space:normal">Metros impresos lineales por cavidad</th><th>Pzas. / cavidad</th></tr></thead>'+body+'</table></article></details>'
 let diff=audit.filter(a=>a[7]!=='0'),heads=['#','Consecutivo','Producto','Archivo','Cavidades','Pedido','Producción','Diferencia']
 html+='<details class="arm-detalle"><summary>Diferencias y verificación'+(diff.length?' · '+diff.length+' con diferencia':' · 0 piezas')+'</summary>'+(diff.length?'<h2>Diferencias · piezas</h2>'+table(heads,diff.map(markAudit)):'')+'<h3>Todos los SKU</h3>'+table(heads,audit.sort((a,b)=>a[0]-b[0]).map(markAudit))+'</details></section>'}
-$('view').innerHTML=(imprimiendoTodo?'':tablaMedidas(ajuste,clave)+selectorOpciones(ajuste))+html
+$('view').innerHTML=panelRevision()+(imprimiendoTodo?'':tablaMedidas(ajuste,clave)+selectorOpciones(ajuste))+html
 }
 window.addEventListener('beforeprint',()=>R.querySelectorAll('[data-id="view"] details').forEach(d=>d.open=true))
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
